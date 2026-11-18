@@ -108,7 +108,7 @@ try {
     Invoke-Tool $board @('new','-ProjectPath',$project,'-Kind','analysis','-Risk','high','-Title','Investigate','-Goal','Find cause','-Acceptance','Report cause','-Owner','codex:analyst') | Out-Null
     Invoke-Tool $board @('plan','-ProjectPath',$project,'-Id','T-000004','-Owner','codex:analyst','-Summary','Read-only investigation','-Evidence','source inspection','-NoChecksReason','No implementation checks') | Out-Null
     $preview=Invoke-Tool $dispatch @('-ProjectPath',$project,'-Id','T-000001','-Phase','implement','-Runtime','codex','-Workload','code') | ConvertFrom-Json
-    Assert-True ($preview.model -eq 'gpt-6.1-sol') 'Routing retained after replan.'
+    Assert-True ($preview.model -eq 'gpt-6.2-sol') 'Routing retained after replan.'
     Write-Output 'Coordination readiness checks passed.'
 } finally {
     $resolved=[IO.Path]::GetFullPath($project)

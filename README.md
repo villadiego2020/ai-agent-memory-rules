@@ -10,7 +10,7 @@
 - ความเสี่ยง network, save, security, critical UI หรือผู้ใช้ขอ: system-tester ตรวจอิสระพร้อมเหตุผลและหลักฐาน
 - งาน 3D: ผู้ใช้ตรวจผลงานแต่ละขั้นก่อนเริ่มขั้นต่อไป
 
-ค่า model/effort ของทั้งสอง runtime รวมไว้ใน [model-policy.json](skills/agent-coordination/model-policy.json) และโปรไฟล์แต่ละตัวตรงกับ policy: Codex ใช้ Astra/medium สำหรับสร้างหรือแก้ภาพ raster ผ่าน image-generation tool, 6.1 Terra/medium สำหรับ Computer Use ที่ควบคุมแอปหรือเบราว์เซอร์, Luna/low สำหรับ triage และ 3D, 6.1 Sol/medium สำหรับเขียนโค้ดทั่วไป, 6.1 Sol/high สำหรับโค้ดความเสี่ยงสูง/review/network และ Astra/medium สำหรับ plan; Astra/high ใช้เมื่อ task ระบุ `-HardProblem` ว่าโจทย์ยากอย่างไรเท่านั้น งานผสม route ตามขั้นตอนที่กำลังทำจริง ส่วน Claude ใช้ haiku, sonnet/high, sonnet/xhigh และ opus/high ตามบทบาท โปรไฟล์ Codex มีลำดับสูงกว่าค่า spawn และ default ส่วน Claude รับ per-task model override ได้ ใช้ `agent-coordination` สำหรับงานที่ต้องติดตามหรือส่งต่อข้าม Claude/Codex และ `game-workflow` สำหรับงานเกม/Unity ที่เกี่ยวข้อง ไม่เปิดทีมอัตโนมัติ
+ค่า model/effort ของทั้งสอง runtime รวมไว้ใน [model-policy.json](skills/agent-coordination/model-policy.json) และโปรไฟล์แต่ละตัวตรงกับ policy: Codex ใช้ 6.2 Astra/medium สำหรับสร้างหรือแก้ภาพ raster ผ่าน image-generation tool, 6.1 Terra/medium สำหรับ Computer Use ที่ควบคุมแอปหรือเบราว์เซอร์, Luna/low สำหรับ triage และ 3D, 6.2 Sol/medium สำหรับเขียนโค้ดทั่วไป, 6.2 Sol/high สำหรับโค้ดความเสี่ยงสูง/review/network และ 6.2 Astra/medium สำหรับ plan; 6.2 Astra/high ใช้เมื่อ task ระบุ `-HardProblem` ว่าโจทย์ยากอย่างไรเท่านั้น งานผสม route ตามขั้นตอนที่กำลังทำจริง ส่วน Claude ใช้ haiku, sonnet/high, sonnet/xhigh และ opus/high ตามบทบาท โปรไฟล์ Codex มีลำดับสูงกว่าค่า spawn และ default ส่วน Claude รับ per-task model override ได้ ใช้ `agent-coordination` สำหรับงานที่ต้องติดตามหรือส่งต่อข้าม Claude/Codex และ `game-workflow` สำหรับงานเกม/Unity ที่เกี่ยวข้อง ไม่เปิดทีมอัตโนมัติ
 
 มี implementation leads (`unity-expert`, `web-expert`), workload specialists (`image-creator`, `computer-operator`), read-only advisors (`uxui-expert`, `game-architect`, `network-expert`, `backend-architect`), planner/tester/project-manager และ 3D sculptor/modeller/rigger/animator รวม 15 Codex roles; Claude ยังใช้ 13 shared roles เดิม
 
@@ -70,7 +70,7 @@ Migration ต้องสั่งเองผ่าน `scripts/migrate-memory.
 | หัวข้อ | ของเดิมและ pilot | รุ่นใหม่ |
 | --- | --- | --- |
 | บทบาท | 13 specialist profiles และ rules แยกตาม runtime | คงบทบาทเดิม เพิ่ม workflow skill ที่ติดตั้งเหมือนกันทั้งสองฝั่ง |
-| Model | แต่ละ profile กำหนด tier; Codex ใช้ GPT-6 Sol ในงานทั่วไป | policy กลางเลือกตาม phase/risk; Codex ใช้ GPT-6.1 Sol และแยก routine/implement/review/planning/hard |
+| Model | แต่ละ profile กำหนด tier; Codex ใช้ GPT-6 Sol ในงานทั่วไป | policy กลางเลือกตาม phase/risk; Codex ใช้ GPT-6.2 Sol และแยก routine/implement/review/planning/hard |
 | กระบวนการ | routing ตามความเสี่ยงและข้อความ handoff | playbooks สำหรับ feature, bugfix, refactor, analysis, performance และ prototype |
 | Shared state | Memory เป็นบริบท; pilot มี task JSON ต่อ checkout | task v2 ใช้ board เดียวร่วมทุก worktree พร้อม owner/session และขอบเขตไฟล์ที่ตรวจ overlap |
 | Review | pilot ให้ owner กรอกชื่อ reviewer | ผู้ตรวจเป็น actor แยกจากผู้ลงมือและผูก verdict กับ source snapshot |

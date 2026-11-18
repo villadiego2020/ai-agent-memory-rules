@@ -2,18 +2,18 @@
   "schemaVersion": 1,
   "runtimes": {
     "codex": {
-      "routine": { "model": "gpt-6.1-sol", "effort": "low" },
+      "routine": { "model": "gpt-6.2-sol", "effort": "low" },
       "triage": { "model": "gpt-6-luna", "effort": "low" },
-      "plan": { "model": "gpt-6-astra", "effort": "medium" },
-      "implement": { "model": "gpt-6.1-sol", "effort": "medium" },
-      "careful": { "model": "gpt-6.1-sol", "effort": "high" },
-      "review": { "model": "gpt-6.1-sol", "effort": "high" },
-      "analysis": { "model": "gpt-6.1-sol", "effort": "medium" },
-      "hard": { "model": "gpt-6-astra", "effort": "high" },
+      "plan": { "model": "gpt-6.2-astra", "effort": "medium" },
+      "implement": { "model": "gpt-6.2-sol", "effort": "medium" },
+      "careful": { "model": "gpt-6.2-sol", "effort": "high" },
+      "review": { "model": "gpt-6.2-sol", "effort": "high" },
+      "analysis": { "model": "gpt-6.2-sol", "effort": "medium" },
+      "hard": { "model": "gpt-6.2-astra", "effort": "high" },
       "creative": { "model": "gpt-6-luna", "effort": "low" },
-      "image": { "model": "gpt-6-astra", "effort": "medium" },
+      "image": { "model": "gpt-6.2-astra", "effort": "medium" },
       "computer": { "model": "gpt-6.1-terra", "effort": "medium" },
-      "network": { "model": "gpt-6.1-sol", "effort": "high" }
+      "network": { "model": "gpt-6.2-sol", "effort": "high" }
     },
     "claude": {
       "routine": { "model": "sonnet", "effort": "medium" },
