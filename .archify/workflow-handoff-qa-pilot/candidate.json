@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Codex and Claude handoff to QA",
+    "subtitle": "Tracked work after implementation · README.md and coordination commands",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "showcase",
+    "output": ".archify/workflow-handoff-qa-pilot/handoff-qa.html"
+  },
+  "lanes": [
+    { "id": "implementation", "label": "Implementation owner" },
+    { "id": "review", "label": "Independent reviewer" },
+    { "id": "verification", "label": "Verification and closure" }
+  ],
+  "mainPath": ["handoff", "review", "qa", "complete"],
+  "nodes": [
+    { "id": "handoff", "lane": "implementation", "col": 0, "type": "backend", "label": "Hand off change", "sublabel": "Diff, evidence and checks", "width": 154 },
+    { "id": "review", "lane": "review", "col": 1, "type": "backend", "label": "Review final diff", "sublabel": "Verify against acceptance", "width": 154 },
+    { "id": "qa", "lane": "verification", "col": 2, "type": "security", "label": "Run recorded QA", "sublabel": "Verify the final artifact", "width": 154 },
+    { "id": "complete", "lane": "verification", "col": 3, "type": "backend", "label": "Complete task", "sublabel": "Store passing evidence", "width": 154 },
+    { "id": "investigate", "lane": "implementation", "col": 2, "type": "backend", "label": "Return to investigation", "sublabel": "Gather fresh evidence", "width": 160 }
+  ],
+  "edges": [
+    { "id": "handoff-to-review", "from": "handoff", "to": "review", "label": "review request", "variant": "emphasis" },
+    { "id": "review-to-qa", "from": "review", "to": "qa", "label": "review passes", "variant": "emphasis" },
+    { "id": "qa-to-complete", "from": "qa", "to": "complete", "label": "QA passes", "variant": "emphasis" },
+    { "id": "qa-to-investigate", "from": "qa", "to": "investigate", "label": "two failures", "variant": "security", "role": "error" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Archify at handoff", "items": ["Attach the HTML when the sequence needs explaining.", "The reviewer checks the actual diff and evidence."] },
+    { "dot": "emerald", "title": "Impeccable during UI review", "items": ["Invoke the audit manually on the rendered target.", "Record confirmed findings in the handoff or review."] }
+  ]
+}
