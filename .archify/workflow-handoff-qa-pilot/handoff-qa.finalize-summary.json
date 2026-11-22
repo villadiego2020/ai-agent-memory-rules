@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "workflow",
+  "quality": "showcase",
+  "specification": {
+    "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
+    "sha256": "709e739a31ab1f521bcc1b2d0b3d1f5172af1d9ae3128684b1b2bb9a43848860",
+    "bytes": 2323
+  },
+  "artifact": {
+    "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+    "sha256": "c7903ade6299823681331cbdfdfa8d2fd5e869dcbbc220d8d67d702fa13c499d",
+    "bytes": 833456
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.finalize.json",
+    "summaryReceipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.finalize-summary.json",
+    "browserCheckReceipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.browser-check.json"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 2871,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

@@ -1,0 +1,69 @@
+[
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "svg > text.t-muted:nth-of-type(1)"
+  },
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "svg > text.t-muted:nth-of-type(2)"
+  },
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "text.t-muted:nth-of-type(3)"
+  },
+  {
+    "antipattern": "skipped-heading",
+    "name": "Skipped heading level",
+    "description": "Heading levels should not skip (e.g. h1 then h3 with no h2). Screen readers use heading hierarchy for navigation. Skipping levels breaks the document outline.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "<h1> \"Codex and Claude handoff to QA\" followed by <h3> \"Archify at handoff\" (missing h2)",
+    "selector": "body"
+  },
+  {
+    "antipattern": "codex-grid-background",
+    "name": "Decorative grid-line background",
+    "description": "A decorative grid or line-field background drawn with hairline linear-gradient layers tiled by a fixed pixel cell is a recurring generated-UI signature. Reserve grid overlays for actual canvas, map, blueprint, or measurement surfaces; elsewhere use product structure or a plain surface.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "two-axis grid-line gradient background",
+    "advisory": true,
+    "selector": "body"
+  },
+  {
+    "antipattern": "side-tab",
+    "name": "Side-tab accent border",
+    "description": "A bar down one side of a rounded box. Use a full border, a background tint, or a leading icon or label instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": ".diagram-nav [data-view=\"reset\"]::after, .diagram-nav [data-view=\"in\"]::after — absolute 1px pseudo-element stripe (left: 0)",
+    "selector": "body"
+  }
+]

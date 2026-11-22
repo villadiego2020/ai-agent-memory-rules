@@ -1,0 +1,93 @@
+[
+  {
+    "antipattern": "unbalanced-heading",
+    "name": "Unbalanced heading",
+    "description": "This heading wraps with its last line far shorter than the line above, often one word alone. Set text-wrap: balance on headings so the lines come out near even, or rewrite it to fit. Keep it if the break carries weight on purpose.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "last of 2 lines is 11% as wide as the line above",
+    "advisory": true,
+    "selector": "h1"
+  },
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "svg > text.t-muted:nth-of-type(1)"
+  },
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "svg > text.t-muted:nth-of-type(2)"
+  },
+  {
+    "antipattern": "tiny-text",
+    "name": "Tiny body text",
+    "description": "Body text below 12px is hard to read, especially on high-DPI screens. Use at least 14px for body content, 16px is ideal.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "10px body text",
+    "selector": "text.t-muted:nth-of-type(3)"
+  },
+  {
+    "antipattern": "side-tab",
+    "name": "Side-tab accent border",
+    "description": "A bar down one side of a rounded box. Use a full border, a background tint, or a leading icon or label instead.",
+    "severity": "warning",
+    "category": "slop",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "button::after — absolute 1px pseudo-element stripe (left)",
+    "selector": "button:nth-of-type(8)"
+  },
+  {
+    "antipattern": "straggler",
+    "name": "Straggler",
+    "description": "The last line of this paragraph holds one word, which leaves a hole under the block. Set text-wrap: pretty on body copy (Chrome, Safari) to pull a word down beside it. Where a browser ignores it, edit the last sentence or bind the last two words with a no-break space. Keep it if the break is intended.",
+    "severity": "advisory",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "\"evidence.\" alone on the last of 2 lines (24% of the measure)",
+    "advisory": true,
+    "selector": "div.card:nth-of-type(1) > ul > li:nth-of-type(2)"
+  },
+  {
+    "antipattern": "skipped-heading",
+    "name": "Skipped heading level",
+    "description": "Heading levels should not skip (e.g. h1 then h3 with no h2). Screen readers use heading hierarchy for navigation. Skipping levels breaks the document outline.",
+    "severity": "warning",
+    "category": "quality",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "<h1> \"Codex and Claude handoff to QA\" followed by <h3> \"Archify at handoff\" (missing h2)",
+    "selector": "body"
+  },
+  {
+    "antipattern": "codex-grid-background",
+    "name": "Decorative grid-line background",
+    "description": "A decorative grid or line-field background drawn with hairline linear-gradient layers tiled by a fixed pixel cell is a recurring generated-UI signature. Reserve grid overlays for actual canvas, map, blueprint, or measurement surfaces; elsewhere use product structure or a plain surface.",
+    "severity": "advisory",
+    "category": "slop",
+    "file": "./handoff-qa.html",
+    "line": 0,
+    "snippet": "two-axis grid-line gradient background",
+    "advisory": true,
+    "selector": "body"
+  }
+]
