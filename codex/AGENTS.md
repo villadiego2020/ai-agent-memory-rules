@@ -2,6 +2,11 @@
 
 These are shared defaults. Follow explicit user instructions and applicable project policies; report unresolved conflicts. Stay within the current task and preserve unrelated changes, secrets, and private project information.
 
+## Local scratch storage
+
+When a local scratch root is configured, use it explicitly for agent-owned test projects, standalone review builds, captures, logs, and review bundles. Use a project- or task-specific subdirectory. If the configured root is unavailable or outside the current write permissions, report the blocker before creating a large copy in the default temporary directory. Use the managed storage root for Unity MCP Managed Player output. Preserve existing work unless the user authorizes moving or deleting it.
+
+
 ## Startup and context
 
 Identify the current project root: nearest Git root, otherwise the current directory. When available, load only its `<project-root>/.agent-memory/` indexes in order: `MEMORY.md`, `user_and_feedback.md`, `project_open_work.md`, `project_archive.md`. A startup hook may already provide them; do not reload unchanged context. Read linked work, archive, or analysis details only when relevant. Never search another project's Memory, a user-home Memory store, or a central fallback. Missing Memory is normal; do not initialize it automatically.
