@@ -335,10 +335,22 @@ $legacyScanFiles = @(Get-ChildItem -LiteralPath $resolvedRepositoryRoot -Recurse
         $relativePath -notmatch '^(?i:\.git)[/\\]'
     }
 foreach ($scanFile in $legacyScanFiles) {
+    $relativePath = $scanFile.FullName.Substring($resolvedRepositoryRoot.Length).TrimStart('\', '/') -replace '\\', '/'
+    if ($relativePath -ceq '.agents/skills/impeccable/scripts/bin/windows-x64/impeccable.exe') {
+        # The official engine-v0.1.27 asset embeds Rust dependency paths from its release runner.
+        $releaseHash = 'ba9627d4552bca5666020624d8e994aea8b8b44c46b995e18b5babad0f431fc8'
+        $engineStream = [IO.File]::OpenRead($scanFile.FullName)
+        try {
+            $digest = [Security.Cryptography.SHA256]::Create()
+            try { $engineHash = [BitConverter]::ToString($digest.ComputeHash($engineStream)).Replace('-', '') }
+            finally { $digest.Dispose() }
+        } finally { $engineStream.Dispose() }
+        if ($engineHash -eq $releaseHash) { continue }
+        Add-ValidationFailure -Message "Vendored Impeccable engine does not match the verified release digest: $relativePath"
+    }
     $scanContent = Get-Content -LiteralPath $scanFile.FullName -Raw -ErrorAction SilentlyContinue
     foreach ($legacyPattern in $legacyRuntimePatterns) {
         if ($scanContent -match $legacyPattern) {
-            $relativePath = $scanFile.FullName.Substring($resolvedRepositoryRoot.Length).TrimStart('\', '/')
             Add-ValidationFailure -Message "Legacy or personal runtime path found outside migration/tests: $relativePath"
             break
         }
