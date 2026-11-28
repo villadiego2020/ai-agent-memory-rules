@@ -6,8 +6,8 @@ The 13 shared roles are provided as Claude Code Markdown here and Codex TOML in 
 | --- | --- |
 | web-expert | Web implementation |
 | unity-expert | Unity/C# implementation |
-| image-creator | Raster image generation and editing |
-| computer-operator | Screen-driven application and browser workflows |
+| image-creator (Codex) | Raster image generation and editing |
+| computer-operator (Codex) | Screen-driven application and browser workflows |
 | backend-architect | Read-only backend/data/auth design |
 | game-architect | Read-only game ownership, state, scenes and saves |
 | network-expert | Read-only version-aware networking contracts |
@@ -22,8 +22,8 @@ The 13 shared roles are provided as Claude Code Markdown here and Codex TOML in 
 
 Localized reversible low-risk work may be done directly. Use one lead and independent testing for meaningful risk; planning and advisors are conditional. Every delegation carries scoped ownership, facts, acceptance criteria and focused checks. All agents preserve unrelated changes and treat project-local Memory as read-only. Advisors may not use shell access to bypass their read-only role.
 
-The on-demand `game-workflow` skill supplies deeper Unity runtime, architecture, UX/UI, networking and testing guidance. Core standards remain in each relevant profile. Discover the skill through the installed runtime and read only the task's relevant references; profiles do not preload the entire skill.
+The on-demand [game-workflow skill](../skills/game-workflow/SKILL.md) covers Unity runtime, architecture, UX/UI, networking and testing. For a gameplay or playtest request in Codex, follow the [owned Managed Player workflow](../codex/AGENTS.md#unity-gameplay-orchestration). For automated Unity tests, use the [focused EditMode and PlayMode handoff](../skills/game-workflow/references/testing.md) and the authorized Unity Test Runner target.
 
 The shared `agent-coordination` skill is loaded for substantive tracked work or explicit Claude/Codex coordination. It supplies proportionate playbooks, the board/handoff contract, bounded dispatch examples and `model-policy.json`; profile model and effort values follow that policy. The ordinary direct path stays available for small reversible edits. A reviewer uses the board and current artifact, records independent findings, and the owner runs configured QA before completion.
 
-See the root [README](../README.md) for installation. Installation does not authorize changes to other projects, Memory setup, commits, or publishing. Sequential creative stages retain user approval between stages.
+See the root [README](../README.md) for installation. The [model policy](../skills/agent-coordination/model-policy.json) defines the workload and risk tiers. Check child tool access before assigning image generation or Computer Use. If the required tool is available only in the parent, report the limitation and the model used. Sequential creative stages retain user approval between stages.
