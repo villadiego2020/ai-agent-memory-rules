@@ -8,7 +8,7 @@
 | `agent-coordination` | วางแผน ส่งต่องาน และเก็บหลักฐาน review กับ QA ระหว่าง Claude และ Codex [ดู workflow](coordination/README.md) |
 | `game-workflow` | ทำงาน Unity ด้าน gameplay, architecture, UI, networking และ verification [ดูสกิลและคู่มือย่อย](skills/game-workflow/SKILL.md) |
 | Project Memory | เก็บข้อเท็จจริงและสถานะงานของแต่ละโปรเจกต์ [ดูวิธีเริ่มใช้](#project-memory) |
-| Archify และ Impeccable | สร้างไดอะแกรมและรีวิว UI ใน checkout นี้ [ดูสกิลใน repository](#repository-skills) |
+| สกิลใน checkout | เลือกวิธีตรวจจาก Git diff สร้างไดอะแกรม หรือรีวิว UI [ดูสกิลใน repository](#repository-skills) |
 
 ## ติดตั้งบน Windows
 
@@ -72,6 +72,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 
 
 | สกิล | ใช้ทำอะไร |
 | --- | --- |
+| [Git Diff Checks](.agents/skills/git-diff-checks/SKILL.md) | อ่าน diff แล้วหาเทสต์และคำสั่งตรวจที่มีอยู่จริง พร้อมบอกว่าควรตรวจอะไรและเพราะอะไร ใช้ `$git-diff-checks` เพื่อขอสรุปโดยไม่รันเทสต์ |
 | [Archify 3.2](.agents/skills/archify/SKILL.md) | สร้างไดอะแกรมและ explainer แบบ standalone HTML เช่น architecture, data flow หรือ workflow |
 | [Impeccable 4.10.0](.agents/skills/impeccable/SKILL.md) | วิจารณ์และปรับ UI รวมถึงตรวจผลที่ render จริงด้าน layout, accessibility และ responsive behavior |
 
