@@ -107,11 +107,9 @@ When commits are authorized, use these conventions; this section is not authoriz
 
 - Every commit created by Codex must end with a Git trailer after a blank line: `Co-authored-by: Codex (<actual model name>) <noreply@openai.com>`. Resolve the actual model from authoritative metadata for the session or agent that performed the work; never infer it from a default configuration, role, requested model, or previous session. If multiple Codex models contributed to the committed work, include one trailer per verified model. Preserve the user's Git author and committer identity. If the actual model cannot be verified, ask for the missing model information before committing; never guess or silently omit the model. Before completing the commit operation, inspect the resulting commit message to verify the required trailers. Pushing existing commits does not add attribution; do not rewrite existing commits solely to add it without explicit authorization.
 - Work files and Memory must be separate commits by default.
-- Confirmed defect, regression, security issue, or broken behavior work commit: `[Bug] <message>`.
-- All other project work—new capability, improvement, refactor, tooling, documentation, and tests unless tied to a confirmed defect—uses `[Feature] <message>`.
-- A commit containing only `.agent-memory/**` uses `[Memory] <message>`.
-- Never mix unrelated Bug and Feature work; split them into separate commits.
-- Never label a mixed work-and-Memory commit `[Memory]`; split the commit instead.
+- Follow the project's commit message convention when one is defined. Otherwise, write a concise, action-oriented subject that describes the change, without a required type prefix.
+- Use a subject that describes the update for commits containing only `.agent-memory/**`, for example `Record Unity verification results`.
+- Keep unrelated changes in separate commits.
 - Commit Memory to the current project repository and branch.
 - Push follows the current project's normal authorization and policy. Never auto-push merely because Memory changed.
 

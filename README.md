@@ -107,11 +107,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ใช้ข้อกำหนดต่อไปนี้เมื่อได้รับอนุญาตให้ commit ทุก commit ที่ Codex สร้างต้องมี `Co-authored-by` trailer พร้อมชื่อโมเดลจริงที่ตรวจสอบได้ [ดูข้อกำหนด](codex/AGENTS.md#commit-convention)
 
 - Work files and Memory must be separate commits by default.
-- Confirmed defect, regression, security issue, or broken behavior work commit: `[Bug] <message>`.
-- All other project work—new capability, improvement, refactor, tooling, documentation, and tests unless tied to a confirmed defect—uses `[Feature] <message>`.
-- A commit containing only `.agent-memory/**` uses `[Memory] <message>`.
-- Never mix unrelated Bug and Feature work; split them into separate commits.
-- Never label a mixed work-and-Memory commit `[Memory]`; split the commit instead.
+- Follow the project's commit message convention when one is defined. Otherwise, write a concise, action-oriented subject that describes the change, without a required type prefix.
+- Use a subject that describes the update for commits containing only `.agent-memory/**`, for example `Record Unity verification results`.
+- Keep unrelated changes in separate commits.
 - Commit Memory to the current project repository and branch.
 - Push follows the current project's normal authorization and policy. Never auto-push merely because Memory changed.
 
