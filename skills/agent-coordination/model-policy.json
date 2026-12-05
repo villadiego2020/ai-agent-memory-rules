@@ -9,6 +9,7 @@
       "careful": { "model": "gpt-6.2-sol", "effort": "high" },
       "review": { "model": "gpt-6.2-sol", "effort": "high" },
       "analysis": { "model": "gpt-6.2-sol", "effort": "medium" },
+      "architect": { "model": "gpt-6.2-sol", "effort": "medium" },
       "hard": { "model": "gpt-6.2-astra", "effort": "high" },
       "creative": { "model": "gpt-6-luna", "effort": "low" },
       "image": { "model": "gpt-6.2-astra", "effort": "medium" },
@@ -17,13 +18,14 @@
     },
     "claude": {
       "routine": { "model": "sonnet", "effort": "medium" },
-      "triage": { "model": "haiku", "effort": null },
-      "plan": { "model": "opus", "effort": "high" },
+      "triage": { "model": "haiku", "effort": "medium" },
+      "plan": { "model": "fable", "effort": "high" },
       "implement": { "model": "sonnet", "effort": "high" },
       "careful": { "model": "sonnet", "effort": "high" },
       "review": { "model": "sonnet", "effort": "xhigh" },
       "analysis": { "model": "sonnet", "effort": "high" },
-      "hard": { "model": "opus", "effort": "high" },
+      "architect": { "model": "opus", "effort": "high" },
+      "hard": { "model": "fable", "effort": "high" },
       "creative": { "model": "sonnet", "effort": "medium" },
       "network": { "model": "opus", "effort": "high" }
     }
@@ -33,16 +35,16 @@
     "3d-modeller": "creative",
     "3d-rigger": "creative",
     "3d-sculptor": "creative",
-    "backend-architect": "implement",
+    "backend-architect": "architect",
     "computer-operator": "computer",
-    "game-architect": "implement",
+    "game-architect": "architect",
     "image-creator": "image",
     "network-expert": "network",
     "project-manager": "triage",
     "system-planner": "plan",
     "system-tester": "review",
     "unity-expert": "implement",
-    "uxui-expert": "implement",
+    "uxui-expert": "analysis",
     "web-expert": "implement"
   }
 }

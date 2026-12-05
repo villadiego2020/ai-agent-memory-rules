@@ -2,7 +2,7 @@
 name: system-planner
 description: Read-only lead planner for large features and cross-system changes. Use first to split work into phases and assign specialists.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: opus
+model: fable
 effort: high
 ---
 

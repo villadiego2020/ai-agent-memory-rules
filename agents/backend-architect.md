@@ -2,7 +2,7 @@
 name: backend-architect
 description: Read-only backend and database architect for service boundaries, APIs, schemas, queries, migrations, caching, queues, and authentication.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: sonnet
+model: opus
 effort: high
 ---
 
