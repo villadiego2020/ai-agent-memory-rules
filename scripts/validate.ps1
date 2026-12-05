@@ -439,7 +439,7 @@ if (-not [string]::IsNullOrWhiteSpace($ProjectPath)) {
             if (Test-Path -LiteralPath $workDirectory -PathType Container) {
                 foreach ($workFile in @(Get-ChildItem -LiteralPath $workDirectory -Filter '*.md' -File)) {
                     $workContent = Get-Content -LiteralPath $workFile.FullName -Raw
-                    if ($workContent -notmatch '(?m)^\*\*Ready status:\*\* (?:Ready|BLOCKED - waiting for .+)$') {
+                    if ($workContent -notmatch '(?m)^\*\*Ready status:\*\* (?:Ready|BLOCKED - waiting for [^\r\n]+)\r?$') {
                         Add-ValidationFailure -Message "Open work file is missing a valid Ready status line: $($workFile.FullName)"
                     }
                 }
