@@ -17,10 +17,12 @@
 ## Remaining work
 
 - User deferred Claude authentication because the account belongs to their company and is inaccessible. Resume the isolated live peer handoff only after authorized account access is available.
+- 2026-12-05: from a Claude Code session shell, `claude` 2.1.288 is on PATH but `codex` is not; Claude-to-Codex dispatch needs `orchestrate.ps1 -CliPath` or a PATH entry.
+- 2026-12-05: all three v2 board tasks (T-000001..3) were Codex-owned and Codex-reviewed with zero handoffs; no cross-runtime review has occurred yet.
 
 ## Implemented
 
-- Installed skill package, central model policy, six task playbooks, principles, and 13 paired role contracts. Codex implementation/advisory/review/network profiles now use GPT-6.1 Sol; Luna/Astra and Claude families remain role-specific.
+- Installed skill package, central model policy, six task playbooks, principles, and 13 paired role contracts. Codex implementation/advisory/review/network profiles used GPT-6.1 Sol at the time; since 2026-11-18 they use GPT-6.2 Sol per `model-policy.json`. Luna/Astra and Claude families remain role-specific.
 - Shared primary-checkout board, overlap-checked file ownership, explicit v1 migration, independent reviewer actor, and source-bound review/QA.
 - Real bounded phase dispatch, literal argv/stdin transport, read-only peer defaults, executable QA, local artifacts, safe worktree creation, and Windows CI matrix.
 - Corrected the pilot limitation: its owner-authored reviewer label was an attestation rather than an independent review event.
