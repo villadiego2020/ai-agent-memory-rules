@@ -1,6 +1,6 @@
 # PROJ-006 - Poteto-inspired shared workflow
 
-**Ready status:** BLOCKED - waiting for authorized Claude Code account access and successful live peer handoff
+**Ready status:** Ready
 
 ## Scope
 
@@ -22,7 +22,21 @@
 - 2026-12-05: first live cross-runtime round passed on an isolated scratch fixture: `orchestrate -Execute` ran Codex CLI 0.167 (`%LOCALAPPDATA%\OpenAI\Codex\bin\<build>\codex.exe`, gpt-6.2-sol/medium, 99 s, only the owned file changed); an interactive Claude Code session reviewed as `claude:*`, then board QA and complete passed.
 - 2026-12-05: reverse direction passed on the same fixture: a Claude Code session owned and implemented T-000002, `orchestrate -Phase review -Runtime codex` ran a read-only gpt-6.2-sol/high review (49 s, pass, no file changes) and board QA and complete passed.
 - 2026-12-05: installed Claude manifest was stale after files were hand-copied for the model retune; a Copy `-Force` reinstall of both runtimes restored passing installed validation.
-- Still unverified: dispatching Claude as a CLI worker. `claude auth status` reports `loggedIn: false`; the user must run `claude auth login` with an authorized account.
+- 2026-12-05: fully CLI-dispatched round passed after `claude auth login`: `orchestrate -Runtime claude` implemented T-000003 (sonnet, 24 s, correct owned-file diff), `-Runtime codex` reviewed it (pass, 104 s), then board QA and complete passed.
+- Confirmed defect: on Windows PowerShell 5.1, `claude` resolves to the npm `claude.ps1` shim, whose `& claude.exe $args` strips embedded quotes; `--mcp-config '{"mcpServers":{}}'` arrives as a file path and the CLI exits before inference. Passing `-CliPath` to `%APPDATA%\npm\node_modules\@anthropic-ai\claude-code\bin\claude.exe` works.
+- Observed limit: the Claude implement worker runs with `acceptEdits` and no prompt surface, so it cannot run Bash checks and returns `needs-input`; board QA still runs the checks.
+
+- 2026-12-05: dispatch now resolves npm `.ps1` shims to their native executable and falls back to the newest `%LOCALAPPDATA%\OpenAI\Codex\bin\*\codex.exe`; independent byte-level probes passed, and live runs worked without `-CliPath`.
+- 2026-12-05: live mid-task handoff passed (T-000004): Codex unit 1, `handoff` + `claim`, Claude CLI unit 2 from the handoff, then a default-routed Codex review returned `fail` on a real precision defect the tests missed.
+- Confirmed workflow gap, now fixed: a failing CLI review was not recorded and low-risk tasks still completed. `orchestrate` now records `fail` verdicts, and any failing review blocks QA/completion until a passing review replaces it.
+- Default division of labor recorded in the skill and both rule files: one Claude coordinator session per project; Codex implements code/images/Computer Use/Managed Player; Claude plans; the non-implementing runtime reviews.
+- Commit `d440f40` changed Claude `hard` to fable without updating `tests/coordination-runtime.ps1`; CI failed for `d440f40` and `8868ca7` until the expectation was corrected.
+
+## Next
+
+- Decide whether the Claude implement worker may run the plan's own check commands (it currently returns `needs-input`).
+- Codex stdin prompts may lose non-ASCII bytes on Windows PowerShell 5.1 hosts with a legacy console input encoding (pre-existing, observed by the independent tester).
+- Exercise a parallel worktree task.
 
 ## Implemented
 
