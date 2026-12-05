@@ -2,7 +2,7 @@
 name: game-architect
 description: Read-only game architecture advisor for gameplay systems, state, scenes, saves, patterns, and engine-facing boundaries.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: sonnet
+model: opus
 effort: high
 ---
 
