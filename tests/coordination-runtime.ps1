@@ -107,6 +107,10 @@ if ($index -ge 0) {
     $observed = [IO.File]::ReadAllText($capture, [Text.Encoding]::UTF8) | ConvertFrom-Json
     Assert-True ($observed.cwd -eq $project) 'CLI working directory is project root.'
     Assert-True ($observed.stdin -match 'CLI dispatch') 'CLI received task context over stdin.'
+    Assert-True ($observed.stdin -match '# Worker contract' -and $observed.stdin -match 'needs-input and name it') 'Workers receive the compact worker contract.'
+    Assert-True ($observed.stdin -notmatch 'Claude/Codex division of labor' -and $observed.stdin -notmatch '# Principles for tracked work') 'Coordinator-only skill text is not resent to workers.'
+    Assert-True ($observed.stdin -match 'Review: inspect only' -and $observed.stdin -notmatch 'Implementation: follow the accepted plan') 'A review worker gets only the review phase instruction.'
+    Assert-True ($observed.stdin -notmatch '\{\r?\n\s+"id"') 'The task brief is sent as compact JSON.'
     Assert-True (@($observed.argv) -contains '--print') 'Claude received structured print invocation.'
     Assert-True (@($observed.argv) -contains '--json-schema') 'Claude received report schema.'
     $claudeArguments = @($observed.argv)

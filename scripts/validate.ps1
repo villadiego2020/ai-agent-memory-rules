@@ -116,6 +116,7 @@ foreach ($requiredFile in @(
     'skills/agent-coordination/model-policy.json',
     'skills/agent-coordination/references/playbooks.md',
     'skills/agent-coordination/references/principles.md',
+    'skills/agent-coordination/references/worker-brief.md',
     'skills/agent-coordination/references/commands.md',
     'skills/agent-coordination/scripts/coordination.ps1',
     'skills/agent-coordination/scripts/orchestrate.ps1',
