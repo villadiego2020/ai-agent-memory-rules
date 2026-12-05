@@ -83,6 +83,22 @@ try {
     $primaryAndContextual = Invoke-Validator
     Assert-True -Condition ($primaryAndContextual.ExitCode -eq 0) -Message "One primary detail link plus a contextual cross-link should pass. Output: $($primaryAndContextual.Output)"
 
+    # Windows checkouts may convert Memory files to CRLF; a Ready status line must still validate.
+    $openWorkIndexPath = Join-Path $memoryRoot 'project_open_work.md'
+    $openWorkDetailPath = Join-Path $memoryRoot 'work/PROJ-009.md'
+    $openWorkIndexBefore = [System.IO.File]::ReadAllText($openWorkIndexPath)
+    [System.IO.File]::WriteAllText($openWorkIndexPath, "# Open Work`r`n`r`n- PROJ-009: CRLF readiness check. Ready. [detail](work/PROJ-009.md)`r`n", [System.Text.UTF8Encoding]::new($false))
+    foreach ($statusLine in @('**Ready status:** Ready', '**Ready status:** BLOCKED - waiting for a fixture dependency')) {
+        [System.IO.File]::WriteAllText($openWorkDetailPath, "# PROJ-009 - CRLF readiness`r`n`r`n$statusLine`r`n`r`n## Scope`r`n`r`n- Fixture.`r`n", [System.Text.UTF8Encoding]::new($false))
+        $crlfReady = Invoke-Validator
+        Assert-True -Condition ($crlfReady.ExitCode -eq 0) -Message "A CRLF open work file with '$statusLine' should pass. Output: $($crlfReady.Output)"
+    }
+    [System.IO.File]::WriteAllText($openWorkDetailPath, "# PROJ-009 - CRLF readiness`r`n`r`n**Ready status:** Readyish`r`n", [System.Text.UTF8Encoding]::new($false))
+    $crlfInvalid = Invoke-Validator
+    Assert-True -Condition ($crlfInvalid.ExitCode -ne 0) -Message 'An invalid Ready status must still fail with CRLF line endings.'
+    [System.IO.File]::Delete($openWorkDetailPath)
+    [System.IO.File]::WriteAllText($openWorkIndexPath, $openWorkIndexBefore, [System.Text.UTF8Encoding]::new($false))
+
     Set-ArchiveIndex -FeatureEntry "- PROJ-001 first -> [detail](archive/PROJ-001.md)`n- PROJ-001 duplicate -> [detail](archive/PROJ-001.md)"
     $duplicatePrimary = Invoke-Validator
     Assert-True -Condition ($duplicatePrimary.ExitCode -ne 0) -Message 'Duplicate primary detail links should fail.'
