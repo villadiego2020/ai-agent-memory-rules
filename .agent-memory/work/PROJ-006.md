@@ -18,7 +18,9 @@
 
 - User deferred Claude authentication because the account belongs to their company and is inaccessible. Resume the isolated live peer handoff only after authorized account access is available.
 - 2026-12-05: from a Claude Code session shell, `claude` 2.1.288 is on PATH but `codex` is not; Claude-to-Codex dispatch needs `orchestrate.ps1 -CliPath` or a PATH entry.
-- 2026-12-05: all three v2 board tasks (T-000001..3) were Codex-owned and Codex-reviewed with zero handoffs; no cross-runtime review has occurred yet.
+- 2026-12-05: all three v2 board tasks (T-000001..3) were Codex-owned and Codex-reviewed with zero handoffs; before this date no cross-runtime review had occurred.
+- 2026-12-05: first live cross-runtime round passed on an isolated scratch fixture: `orchestrate -Execute` ran Codex CLI 0.167 (`%LOCALAPPDATA%\OpenAI\Codex\bin\<build>\codex.exe`, gpt-6.2-sol/medium, 99 s, only the owned file changed); an interactive Claude Code session reviewed as `claude:*`, then board QA and complete passed.
+- Still unverified: dispatching Claude as a CLI worker. `claude auth status` reports `loggedIn: false`; the user must run `claude auth login` with an authorized account.
 
 ## Implemented
 
