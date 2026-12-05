@@ -18,6 +18,22 @@ This adapts the observe, playbook, evidence and context economy principles of [p
 5. Handoff with concrete artifact paths, decisions, rejected hypotheses, remaining question, and checks. Independent reviewer checks the actual diff and evidence.
 6. Run configured QA against the final artifact, record outcomes, then complete only when the gate passes. If evidence contradicts the diagnosis, scope expands, or validation fails twice consecutively, stop patching and investigate. Replan with fresh diagnostic evidence rather than repeating the old plan. CLI/auth/infrastructure failures are not failed validation rounds. A build alone does not prove behavior or visual correctness; structural readiness checks do not establish semantic truth.
 
+## Claude/Codex division of labor
+
+Use this default split when both runtimes are available. The user or project may assign work differently.
+
+| Responsibility | Default runtime |
+| --- | --- |
+| Coordinator for a project: talks with the user, owns the board and Memory, creates tasks, dispatches phases, runs QA and completion | One Claude session per project |
+| Planning, cross-system design, named hard problems | Claude |
+| Ordinary code implementation | Codex |
+| Raster images, screen-driven Computer Use, Unity Managed Player gameplay runs | Codex |
+| UX/UI analysis and broad interpretation | Claude |
+| Independent review | The runtime that did not implement the task; `orchestrate.ps1 -Phase review` defaults to it |
+| QA and completion | The board's configured checks, never an agent's claim |
+
+Create the task with an owner from the runtime that should implement it (`codex:<session>` or `claude:<session>`), because dispatch uses the owner's runtime unless the phase is review. Separate sessions of either runtime pick up work from the board: read the task and latest handoff, claim before editing, and honor owned files. When a worker returns `needs-input`, fails validation twice, or is missing a tool, hand off with evidence and rejected hypotheses so the other runtime continues instead of restarting. The other runtime may help with read-only analysis at any time; only the claimed owner edits owned files.
+
 For Codex workload routing, the user need not name a skill or profile. Keep small execution steps direct when the active model/effort matches the requested tier; otherwise use one matching specialist when its tools are available. Confirm tool access before handing off image or Computer Use work. A skill cannot change the current session's model. If the child lacks the required tool, disclose the mismatch and keep that tool step in the capable parent rather than claiming successful model routing. CLI dispatch accepts an explicit implementation workload; it does not infer arbitrary natural-language requests or guarantee desktop-only tool access.
 
 When a newly installed profile is missing from the active session's agent registry, a normal unpinned worker may receive the policy's explicit model/effort plus scoped profile instructions if the runtime supports overrides. A differently pinned profile is not a substitute. Report unsupported settings or missing tools explicitly.

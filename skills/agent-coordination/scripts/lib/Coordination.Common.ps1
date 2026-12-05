@@ -373,6 +373,8 @@ function Test-CoordinationIndependentReviewRequired {
 function Assert-CoordinationCurrentReview {
     param($Task, [string]$Snapshot)
     if ($Task.review) { Assert-CoordinationFreshReceipt $Task $Task.review }
+    # A recorded failing review blocks completion at every risk level until a passing review replaces it.
+    if ($Task.review -and $Task.review.verdict -eq 'fail') { throw 'An independent review failed. Fix the findings and record a passing independent review of the current source snapshot, or replan.' }
     if (-not (Test-CoordinationIndependentReviewRequired $Task)) { return }
     if (-not $Task.review -or $Task.review.verdict -ne 'pass' -or $Task.review.snapshot -ne $Snapshot -or $Task.review.actor -in @($Task.implementationParticipants)) { throw 'A passing independent review of the current source snapshot is required.' }
 }

@@ -37,6 +37,8 @@ Give each handoff only the goal, exact files/modules and ownership, relevant fac
 
 When Claude and Codex share a tracked task, use the project board through `agent-coordination` for plan, file ownership, handoff, independent review, QA evidence, and completion. Read the current board and source state when receiving work. Use separate Git worktrees for parallel writes with disjoint owned files. The board is coordination state; `.agent-memory` remains concise verified project context. User, project, and external publishing authority still apply.
 
+Default division of labor: one Claude session per project coordinates (user conversation, board, Memory, dispatch, QA); Claude plans and handles hard design and UX analysis; Codex implements ordinary code, images, Computer Use and Unity Managed Player runs; the runtime that did not implement reviews. See the `agent-coordination` skill for the full table and helping rules.
+
 ## Engineering and verification
 
 Use the repository's conventions and installed versions. Prefer intention-revealing names, cohesive small methods, explicit side effects, and shallow control flow. Apply OOP, events, configuration reuse, and patterns where they clarify ownership; avoid speculative abstractions. Use direct calls for owned commands/queries and ordering, events for decoupled facts, with explicit subscription cleanup. Exceptions represent exceptional failures; expected hot-path outcomes use appropriate Try/result forms. Never swallow failures or leave empty catches.

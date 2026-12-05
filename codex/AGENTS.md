@@ -50,6 +50,8 @@ Give each handoff only the goal, exact files/modules and ownership, relevant fac
 
 When Claude and Codex share a tracked task, use the project board through `agent-coordination` for plan, file ownership, handoff, independent review, QA evidence, and completion. Read the current board and source state when receiving work. Use separate Git worktrees for parallel writes with disjoint owned files. The board is coordination state; `.agent-memory` remains concise verified project context. User, project, and external publishing authority still apply.
 
+Default division of labor: a Claude session coordinates each project (board, Memory, dispatch, QA); Codex implements ordinary code, images, Computer Use and Unity Managed Player runs; Claude plans; the runtime that did not implement reviews. When you take board work, claim first and hand off with evidence when blocked. See the `agent-coordination` skill.
+
 ## Engineering and verification
 
 Before a bugfix, state expected versus actual behavior and reproduce it or collect concrete incident evidence. Trace the runtime owner and data/state path, test a falsifiable cause, and separate confirmed findings from inference. Do not patch production from an unconfirmed hypothesis; continue bounded read-only diagnosis or a controlled diagnostic experiment when confirmation is missing. Explain how the minimal proposed change addresses the cause, its blast radius, and regression checks for the original failure and adjacent behavior.

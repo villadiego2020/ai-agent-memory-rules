@@ -38,6 +38,8 @@ pwsh -NoProfile -File C:\Work\git\ai-agent-memory-rules\scripts\orchestrate.ps1 
 pwsh -NoProfile -File C:\Work\git\ai-agent-memory-rules\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase review -Runtime claude -Actor 'claude:reviewer' -Execute -TimeoutSeconds 600
 ```
 
+Without `-CliPath`, dispatch finds the runtime on PATH. An npm PowerShell shim (such as `claude.ps1`) is resolved to its native executable, because Windows PowerShell 5.1 strips embedded quotes when the shim forwards arguments. When `codex` is not on PATH, dispatch uses the newest Codex desktop-app CLI under `%LOCALAPPDATA%\OpenAI\Codex\bin`. Use `-CliPath` to choose a different executable.
+
 Default dispatch prints the prompt and arguments. `-Execute` runs one bounded phase. Inspect its artifacts and board state before the next phase. Use `-Runtime codex` to route the same contract to Codex; CLI permissions still apply independently.
 
 For a Codex implementation, set the active workload explicitly when the task is code, raster image generation, or screen-driven Computer Use:
