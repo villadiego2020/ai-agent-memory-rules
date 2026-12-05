@@ -45,12 +45,47 @@ function ConvertTo-CoordinationArgument {
     return $builder.ToString()
 }
 
+function Resolve-NpmShimTarget {
+    # npm's PowerShell shim forwards `$args` to a native program; Windows PowerShell 5.1 strips
+    # embedded quotes on that hop, so JSON arguments arrive corrupted. Call the target directly.
+    param([string]$ShimPath)
+    $shim = Get-Item -LiteralPath $ShimPath -ErrorAction SilentlyContinue
+    if (-not $shim -or $shim.Length -gt 16384) { return '' }
+    $match = [regex]::Match([IO.File]::ReadAllText($shim.FullName), '&\s+"\$basedir[\\/](?<target>[^"$]+?\.exe)"')
+    if (-not $match.Success) { return '' }
+    try { $target = [IO.Path]::GetFullPath([IO.Path]::Combine($shim.DirectoryName, $match.Groups['target'].Value)) }
+    catch [ArgumentException], [NotSupportedException] { return '' }
+    if (-not $target.StartsWith($shim.DirectoryName + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { return '' }
+    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { return '' }
+    return $target
+}
+
+function Find-CodexDesktopCli {
+    # The Codex desktop app ships its CLI under a per-build directory that is not on PATH.
+    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { return '' }
+    $binRoot = Join-Path $env:LOCALAPPDATA 'OpenAI/Codex/bin'
+    if (-not (Test-Path -LiteralPath $binRoot -PathType Container)) { return '' }
+    $newest = Get-ChildItem -LiteralPath $binRoot -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-Item -LiteralPath (Join-Path $_.FullName 'codex.exe') -ErrorAction SilentlyContinue } |
+        Where-Object { $_ -and -not $_.PSIsContainer } |
+        Sort-Object LastWriteTimeUtc -Descending |
+        Select-Object -First 1
+    if ($newest) { return $newest.FullName }
+    return ''
+}
+
 function Resolve-CoordinationExecutable {
     param([string]$Executable, [string[]]$Arguments)
     $command = Get-Command $Executable -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $command -and $Executable -eq 'codex') {
+        $desktopCli = Find-CodexDesktopCli
+        if ($desktopCli) { return [pscustomobject]@{ path = $desktopCli; arguments = @($Arguments) } }
+    }
     if (-not $command) { throw "Executable not found: $Executable. Install it or configure an explicit path; no fallback model or runtime was selected." }
     $path = $command.Source
     if ([IO.Path]::GetExtension($path) -ieq '.ps1') {
+        $shimTarget = Resolve-NpmShimTarget $path
+        if ($shimTarget) { return [pscustomobject]@{ path = $shimTarget; arguments = @($Arguments) } }
         $json=ConvertTo-Json -InputObject @($Arguments) -Compress
         $encoded=[Convert]::ToBase64String($script:CoordinationEncoding.GetBytes($json))
         return [pscustomobject]@{ path = (Get-Process -Id $PID).Path; arguments = @('-NoProfile','-ExecutionPolicy','Bypass','-File',$script:CoordinationScriptEntry,'-ScriptPath',$path,'-ArgumentsBase64',$encoded) }

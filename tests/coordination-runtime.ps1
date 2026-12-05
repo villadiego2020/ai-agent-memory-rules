@@ -92,7 +92,7 @@ if ($index -ge 0) {
     $hardComputer = Invoke-CommandFile $orchestrator @('-ProjectPath', $project, '-Id', 'T-000001', '-Phase', 'implement', '-Runtime', 'codex', '-Workload', 'computer') | ConvertFrom-Json
     Assert-True ($hardComputer.role -eq 'hard' -and $hardComputer.model -eq 'gpt-6.2-astra' -and $hardComputer.effort -eq 'high') 'Named difficult problem takes precedence over explicit workload.'
     $hardClaude = Invoke-CommandFile $orchestrator @('-ProjectPath', $project, '-Id', 'T-000001', '-Phase', 'implement', '-Runtime', 'claude') | ConvertFrom-Json
-    Assert-True ($hardClaude.role -eq 'hard' -and $hardClaude.model -eq 'opus' -and $hardClaude.effort -eq 'high') 'Named difficult problem previews Claude hard tier.'
+    Assert-True ($hardClaude.role -eq 'hard' -and $hardClaude.model -eq 'fable' -and $hardClaude.effort -eq 'high') 'Named difficult problem previews Claude hard tier.'
     $reviewPreview = Invoke-CommandFile $orchestrator @('-ProjectPath', $project, '-Id', 'T-000001', '-Phase', 'review') | ConvertFrom-Json
     Assert-True ($reviewPreview.runtime -eq 'claude' -and $reviewPreview.role -eq 'review' -and $reviewPreview.model -eq 'sonnet' -and $reviewPreview.effort -eq 'xhigh') 'Named hard problem preserves independent peer review tier.'
 

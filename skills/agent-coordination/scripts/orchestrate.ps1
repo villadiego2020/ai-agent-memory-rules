@@ -108,7 +108,7 @@ Invoke-CoordinationLock $context {
     $task.execution=New-CoordinationLease $Actor $Phase $runId
     Save-CoordinationTask $context $task
 }
-$failure=''; $result=$null; $report=$null
+$failure=''; $result=$null; $report=$null; $reviewVerdict=''
 $started=[DateTime]::UtcNow.ToString('o')
 try {
     Assert-CoordinationPath $artifactDirectory
@@ -157,19 +157,21 @@ try {
         }
     }
     if ($report.outcome -ne 'pass') { $failure="Agent returned $($report.outcome): $($report.summary)" }
-} catch { $failure=$_.Exception.Message }
+    # A completed review that found defects is a verdict, not an infrastructure failure: keep it on the board.
+    $reviewVerdict=if ($Phase -eq 'review' -and $report.outcome -in @('pass','fail') -and ($report.outcome -eq 'pass' -or $report.evidence.Count -gt 0)) { [string]$report.outcome } else { '' }
+} catch { $failure=$_.Exception.Message; $reviewVerdict='' }
 
 $finalFailure=Invoke-CoordinationLock $context {
     $task=Read-CoordinationTask $context $Id
     if (-not $task.execution -or $task.execution.id -ne $runId) { throw 'Execution lease changed unexpectedly; agent results were not applied.' }
-    if ($Phase -eq 'review' -and -not $failure) {
-        try { if ((Get-CoordinationFreshness $task) -cne $freshness) { $failure='Contract or environment changed during review.' } }
-        catch { $failure='Environment descriptor unavailable or invalid after review.' }
+    if ($Phase -eq 'review' -and $reviewVerdict) {
+        try { if ((Get-CoordinationFreshness $task) -cne $freshness) { $failure='Contract or environment changed during review.'; $reviewVerdict='' } }
+        catch { $failure='Environment descriptor unavailable or invalid after review.'; $reviewVerdict='' }
     }
     $run=[pscustomobject]@{ id=$runId; actor=$Actor; runtime=$Runtime; phase=$Phase; workload=$Workload; role=$role; model=$model.model; effort=$model.effort; passed=($failure -eq ''); failure=$failure; sourceSnapshot=$before.snapshot; artifactDirectory=$artifactDirectory; startedAt=$started; finishedAt=[DateTime]::UtcNow.ToString('o') }
     if ($result) { Set-CoordinationProperty $run 'exitCode' $result.exitCode; Set-CoordinationProperty $run 'timedOut' $result.timedOut }
-    if ($Phase -eq 'review' -and $report -and -not $failure) {
-        $task.review=[pscustomobject]@{ actor=$Actor; runtime=$Runtime; verdict='pass'; summary=$report.summary; evidence=@($report.evidence)+@($responsePath); snapshot=$before.snapshot; freshness=$freshness; verification='cli'; runId=$runId; recordedAt=[DateTime]::UtcNow.ToString('o') }
+    if ($Phase -eq 'review' -and $report -and $reviewVerdict) {
+        $task.review=[pscustomobject]@{ actor=$Actor; runtime=$Runtime; verdict=$reviewVerdict; summary=$report.summary; evidence=@($report.evidence)+@($responsePath); snapshot=$before.snapshot; freshness=$freshness; verification='cli'; runId=$runId; recordedAt=[DateTime]::UtcNow.ToString('o') }
         $task.stage='review'; $task.status='review'
     }
     $task.runs=@($task.runs)+@($run); $task.artifacts=@($task.artifacts)+@($artifactDirectory); $task.execution=$null
