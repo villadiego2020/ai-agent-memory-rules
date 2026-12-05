@@ -31,6 +31,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -P
 
 โหมด `Copy` เก็บสำเนาไว้ใน configuration หากต้องการอัปเดต ให้ตรวจ diff แล้วรันคำสั่งติดตั้งด้วย `-Force` โหมด `Link` ชี้มาที่ source และอาจต้องเปิด Windows Developer Mode เมื่อไฟล์ปลายทางขัดแย้ง installer จะหยุดก่อนแทนที่ ส่วน `-Force` จะสำรองไฟล์พร้อม manifest ไว้ใต้ `<configuration home>/.ai-agent-memory-rules/backups/` ตัวติดตั้งรวม Codex hooks และเก็บ custom profiles, hooks และ skill files ที่อยู่นอกขอบเขตของแพ็กเกจไว้
 
+กติกา Codex เฉพาะเครื่อง เช่น path ของเครื่องหรือ workflow ของโปรเจกต์ส่วนตัว ให้เขียนใน `<CodexHome>/AGENTS.local.md` แทนการแก้ `AGENTS.md` ที่ติดตั้งไว้ โหมด `Copy` จะต่อไฟล์นี้ท้ายกติการ่วมพร้อมหมายเหตุกำกับ และ manifest บันทึก hash ของผลรวม เมื่อแก้ไฟล์ overlay ให้รันติดตั้งใหม่ด้วย `-Force` ไฟล์ overlay เป็นของผู้ใช้ จึงไม่ถูกลบตอนถอนการติดตั้ง โหมด `Link` จะหยุดเมื่อพบไฟล์นี้ ส่วน Claude ใช้ `<ClaudeHome>/rules/*.md` ได้โดยตรง
+
 หลังติดตั้ง ให้เปิด session ใหม่เพื่อโหลดกติกาและโปรไฟล์ล่าสุด ตรวจ Codex hooks ผ่าน `/hooks` หาก runtime ขอให้ยืนยันความเชื่อถือ
 
 ถ้าโปรเจกต์กำหนด scratch root ไว้ กติกา Codex ให้เก็บงานชั่วคราวและหลักฐานตรวจในโฟลเดอร์ย่อยของงานนั้น ส่วนผล build จาก Unity MCP Managed Player ใช้ storage root ของระบบ Managed Player [ดูนโยบายพื้นที่ชั่วคราว](codex/AGENTS.md#local-scratch-storage)

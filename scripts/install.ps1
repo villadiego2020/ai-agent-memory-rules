@@ -18,6 +18,8 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Get-MemoryRulesRepositoryRoot -CallingScriptRoot $PSScriptRoot
 $installationTimestamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $managedHookMarker = '(ai-agent-memory-rules)'
+$codexLocalRulesFileName = 'AGENTS.local.md'
+$utf8WithoutBom = [System.Text.UTF8Encoding]::new($false)
 
 function Get-ManagedFiles {
     param(
@@ -30,6 +32,7 @@ function Get-ManagedFiles {
         $files.Add([pscustomobject]@{
             Source = Join-Path $repositoryRoot 'codex/AGENTS.md'
             Target = Join-Path $ConfigurationHome 'AGENTS.md'
+            Overlay = Join-Path $ConfigurationHome $codexLocalRulesFileName
         })
 
         Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'codex/agents') -Filter '*.toml' -File |
@@ -69,6 +72,65 @@ function Get-ManagedFiles {
     return $files
 }
 
+function Get-ManagedFileOverlayPath {
+    param([Parameter(Mandatory)]$ManagedFile)
+
+    if (-not $ManagedFile.PSObject.Properties['Overlay']) {
+        return ''
+    }
+    $overlayPath = [string]$ManagedFile.Overlay
+    if (-not (Test-Path -LiteralPath $overlayPath)) {
+        return ''
+    }
+
+    Assert-MemoryPathIsNotReparsePoint -Path $overlayPath -Purpose 'Local rules overlay'
+    if (-not (Test-Path -LiteralPath $overlayPath -PathType Leaf)) {
+        throw "Installation stopped because the local rules overlay is not a file: $overlayPath"
+    }
+    if ((Read-OverlayText -Path $overlayPath).Trim().Length -eq 0) {
+        return ''
+    }
+    return $overlayPath
+}
+
+function Read-OverlayText {
+    param([Parameter(Mandatory)][string]$Path)
+
+    $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+    $reader = [System.IO.StreamReader]::new($Path, $strictUtf8, $true)
+    try {
+        return $reader.ReadToEnd()
+    } catch [System.Text.DecoderFallbackException] {
+        throw "Installation stopped because the local rules overlay is not valid UTF-8 or UTF-16 text: $Path"
+    } finally {
+        $reader.Dispose()
+    }
+}
+
+function Get-ComposedRulesText {
+    param(
+        [Parameter(Mandatory)][string]$SourcePath,
+        [Parameter(Mandatory)][string]$OverlayPath
+    )
+
+    $sourceText = [System.IO.File]::ReadAllText($SourcePath).TrimEnd()
+    $overlayText = (Read-OverlayText -Path $OverlayPath).Trim()
+    $overlayName = [System.IO.Path]::GetFileName($OverlayPath)
+    return "$sourceText`n`n<!-- Local additions from $overlayName; edit that file and reinstall instead of editing here. -->`n`n$overlayText`n"
+}
+
+function Get-TextSha256 {
+    param([Parameter(Mandatory)][string]$Text)
+
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hashBytes = $algorithm.ComputeHash($utf8WithoutBom.GetBytes($Text))
+        return ([System.BitConverter]::ToString($hashBytes)).Replace('-', '')
+    } finally {
+        $algorithm.Dispose()
+    }
+}
+
 function Test-ManagedFileCurrent {
     param(
         [Parameter(Mandatory)]$ManagedFile,
@@ -79,7 +141,28 @@ function Test-ManagedFileCurrent {
         return Test-SymbolicLinkTargetsPath -LinkPath $ManagedFile.Target -ExpectedTarget $ManagedFile.Source
     }
 
+    $overlayPath = Get-ManagedFileOverlayPath -ManagedFile $ManagedFile
+    if ($overlayPath) {
+        if (-not (Test-Path -LiteralPath $ManagedFile.Target -PathType Leaf)) {
+            return $false
+        }
+        $expectedHash = Get-TextSha256 -Text (Get-ComposedRulesText -SourcePath $ManagedFile.Source -OverlayPath $overlayPath)
+        return (Get-FileSha256 -Path $ManagedFile.Target) -eq $expectedHash
+    }
+
     return Test-FileContentEqual -FirstPath $ManagedFile.Source -SecondPath $ManagedFile.Target
+}
+
+function Assert-OverlaySupportedByMode {
+    param([Parameter(Mandatory)][object[]]$ManagedFiles)
+
+    foreach ($managedFile in $ManagedFiles) {
+        # Runs in every mode so an unusable overlay stops the install before any file changes.
+        $overlayPath = Get-ManagedFileOverlayPath -ManagedFile $managedFile
+        if ($overlayPath -and $Mode -eq 'Link') {
+            throw "Installation stopped because Link mode cannot include the local rules overlay '$overlayPath'. Rerun with -Mode Copy, or move the overlay aside to link the shared rules alone."
+        }
+    }
 }
 
 function Assert-LinkModeAvailable {
@@ -260,7 +343,13 @@ function Install-ManagedFile {
             throw "Could not create '$($ManagedFile.Target)'. Installation stopped. Rerun with -Mode Copy if symbolic links are unavailable. $($_.Exception.Message)"
         }
     } else {
-        Copy-Item -LiteralPath $ManagedFile.Source -Destination $ManagedFile.Target -Force
+        $overlayPath = Get-ManagedFileOverlayPath -ManagedFile $ManagedFile
+        if ($overlayPath) {
+            $composedText = Get-ComposedRulesText -SourcePath $ManagedFile.Source -OverlayPath $overlayPath
+            [System.IO.File]::WriteAllText($ManagedFile.Target, $composedText, $utf8WithoutBom)
+        } else {
+            Copy-Item -LiteralPath $ManagedFile.Source -Destination $ManagedFile.Target -Force
+        }
     }
 }
 
@@ -425,6 +514,7 @@ function Install-Platform {
     Assert-MemoryPathIsNotReparsePoint -Path (Join-Path $ConfigurationHome '.ai-agent-memory-rules/install-manifest.json') -Purpose 'Installation manifest'
     Assert-ManagedParentPathsSafe -Path (Join-Path $ConfigurationHome '.ai-agent-memory-rules/backups/manifest.json')
     Assert-MemoryPathIsNotReparsePoint -Path (Join-Path $ConfigurationHome 'hooks.json') -Purpose 'Hooks configuration'
+    Assert-OverlaySupportedByMode -ManagedFiles $managedFiles
     Assert-ManagedFileConflicts -ManagedFiles $managedFiles
     Assert-InstallManifestSafe -ConfigurationHome $ConfigurationHome
     if ($SelectedPlatform -eq 'Codex') {
