@@ -15,7 +15,7 @@
   "stage": "complete",
   "owner": "codex:ci_fix",
   "pendingOwner": null,
-  "worktree": "<Checkout>",
+  "worktree": ".",
   "ownedFiles": [
     ".github/workflows/validate.yml"
   ],
@@ -24,7 +24,7 @@
   ],
   "handoffs": [],
   "artifacts": [
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000002\\507f71758cbf4d14859b8e5842b0cb84/qa.json"
+    "./.agent-coordination/artifacts/T-000002/507f71758cbf4d14859b8e5842b0cb84/qa.json"
   ],
   "runs": [],
   "plan": {

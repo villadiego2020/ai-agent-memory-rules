@@ -135,6 +135,22 @@ function Get-TruncatedText {
     return $marker.TrimStart()
 }
 
+function Test-ContainsLikelyCredential {
+    param([AllowEmptyString()][string]$Text)
+
+    # Withhold the entire index when an obvious credential is present. A pattern
+    # match is a safety net, not permission to store unrecognized secrets here.
+    $patterns = @(
+        '-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----',
+        '(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{32,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[A-Za-z0-9_-]{35}|xox[baprs]-[A-Za-z0-9-]{16,}|hf_[A-Za-z0-9]{34,}|npm_[A-Za-z0-9]{35,}|sk_live_[A-Za-z0-9]{20,})',
+        'https://(?:discord(?:app)?\.com/api/webhooks/[0-9]+/[\w-]+|hooks\.slack\.com/services/[\w/-]+)'
+    )
+    foreach ($pattern in $patterns) {
+        if ($Text -match $pattern) { return $true }
+    }
+    return $false
+}
+
 function New-HookOutput {
     param(
         [Parameter(Mandatory)][string]$HookEventName,
@@ -215,7 +231,11 @@ Continue without project Memory and do not load Memory from another project.
         $indexPath = Get-SafeIndexPath -MemoryDirectory $memoryDirectory -IndexName $indexName
         if (Test-Path -LiteralPath $indexPath -PathType Leaf) {
             $content = [System.IO.File]::ReadAllText($indexPath)
-            $sections.Add("## $indexName`n$content")
+            if (Test-ContainsLikelyCredential -Text $content) {
+                $sections.Add("## $indexName`n[Memory index withheld: possible credential. Inspect and sanitize it locally; do not load it into the agent.]")
+            } else {
+                $sections.Add("## $indexName`n$content")
+            }
         } else {
             $sections.Add("## $indexName`n[Missing index: $indexPath]")
         }

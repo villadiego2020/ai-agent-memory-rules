@@ -4,8 +4,8 @@
   "status": "current",
   "command": "deliver",
   "type": "workflow",
-  "input": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
-  "output": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+  "input": "./.archify/workflow-handoff-qa-pilot/candidate.json",
+  "output": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
   "specification": {
     "sha256": "709e739a31ab1f521bcc1b2d0b3d1f5172af1d9ae3128684b1b2bb9a43848860",
     "bytes": 2323

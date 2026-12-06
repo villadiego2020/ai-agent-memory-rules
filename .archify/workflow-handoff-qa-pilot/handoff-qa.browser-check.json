@@ -8,7 +8,7 @@
   "provenance": "current",
   "deliveryReceiptId": "dc9d96e8-c7b7-4bef-abb3-1526b761ca11",
   "artifact": {
-    "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+    "path": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
     "sha256": "c7903ade6299823681331cbdfdfa8d2fd5e869dcbbc220d8d67d702fa13c499d",
     "bytes": 833456
   },

@@ -1,0 +1,21 @@
+# Machine-local data and credentials. Ignore is not a secret scanner.
+.env
+.env.*
+!.env.example
+!.env.template
+*.local.md
+*.local.json
+*.local.toml
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.tmp
+*.bak
+__pycache__/
+.agent-memory/private/
+.agent-memory/analysis/*
+!.agent-memory/analysis/.gitkeep
+.agent-coordination/artifacts/
+.devlog/local/

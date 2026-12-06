@@ -1,14 +1,16 @@
 # Shared board and bounded dispatch
 
+Set `$ToolRoot` to the absolute path of your local ai-agent-memory-rules checkout. Run the commands from the target project unless otherwise noted.
+
 Run from the project root. The commands are PowerShell examples; `scripts/coordination.ps1` and `scripts/orchestrate.ps1` are wrappers around the installed shared skill scripts.
 
 ```powershell
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 init -ProjectPath .
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 new -ProjectPath . -Stack unity -Kind bugfix -Risk high -Title 'Fix save load' -Goal 'Old saves load' -Acceptance 'Reproduction passes' -Owner 'codex:lead' -OwnedFile 'Assets/Scripts/SaveLoader.cs'
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 plan -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -Summary 'Root cause and scope' -Evidence 'work/repro.md' -ReadinessFile 'work/readiness.json' -CheckFile 'work/checks.json'
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 review -ProjectPath . -Id '<task-id>' -Reviewer 'claude:reviewer' -Verdict pass -Summary 'Reviewed diff' -Evidence 'work/review.md'
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 qa -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -Summary 'Unity Editor loaded old save' -Evidence 'work/editor-observation.md'
-pwsh -NoProfile -File <Checkout>\scripts\coordination.ps1 complete -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -QaSummary 'Old save loaded; checks passed' -Evidence 'work/editor-observation.md'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" init -ProjectPath .
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" new -ProjectPath . -Stack unity -Kind bugfix -Risk high -Title 'Fix save load' -Goal 'Old saves load' -Acceptance 'Reproduction passes' -Owner 'codex:lead' -OwnedFile 'Assets/Scripts/SaveLoader.cs'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" plan -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -Summary 'Root cause and scope' -Evidence 'work/repro.md' -ReadinessFile 'work/readiness.json' -CheckFile 'work/checks.json'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" review -ProjectPath . -Id '<task-id>' -Reviewer 'claude:reviewer' -Verdict pass -Summary 'Reviewed diff' -Evidence 'work/review.md'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" qa -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -Summary 'Unity Editor loaded old save' -Evidence 'work/editor-observation.md'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" complete -ProjectPath . -Id '<task-id>' -Owner 'codex:lead' -QaSummary 'Old save loaded; checks passed' -Evidence 'work/editor-observation.md'
 ```
 
 The plan check file is a JSON array in the project. For example, `work/checks.json` can contain:
@@ -34,8 +36,8 @@ Use literal argument arrays, never a shell command string. For Unity, pair appro
 Inspect a single phase before authorizing a real CLI run:
 
 ```powershell
-pwsh -NoProfile -File <Checkout>\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase review -Runtime claude
-pwsh -NoProfile -File <Checkout>\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase review -Runtime claude -Actor 'claude:reviewer' -Execute -TimeoutSeconds 600
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id '<task-id>' -Phase review -Runtime claude
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id '<task-id>' -Phase review -Runtime claude -Actor 'claude:reviewer' -Execute -TimeoutSeconds 600
 ```
 
 Without `-CliPath`, dispatch finds the runtime on PATH. An npm PowerShell shim (such as `claude.ps1`) is resolved to its native executable, because Windows PowerShell 5.1 strips embedded quotes when the shim forwards arguments. When `codex` is not on PATH, dispatch uses the newest Codex desktop-app CLI under `%LOCALAPPDATA%\OpenAI\Codex\bin`. Use `-CliPath` to choose a different executable.
@@ -45,9 +47,9 @@ Default dispatch prints the prompt and arguments. `-Execute` runs one bounded ph
 For a Codex implementation, set the active workload explicitly when the task is code, raster image generation, or screen-driven Computer Use:
 
 ```powershell
-pwsh -NoProfile -File <Checkout>\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload image
-pwsh -NoProfile -File <Checkout>\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload computer
-pwsh -NoProfile -File <Checkout>\scripts\orchestrate.ps1 -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload code
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload image
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload computer
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id '<task-id>' -Phase implement -Runtime codex -Workload code
 ```
 
 `image` selects 6.2 Astra/medium, `computer` selects 6.1 Terra/medium, and `code` selects 6.2 Sol/medium at low or medium risk. High-risk code keeps 6.2 Sol/high; a named `HardProblem` keeps 6.2 Astra/high for every workload. High-risk image and computer tasks keep their workload model and still require independent review. The omitted/default workload preserves legacy phase/risk routing. Other phases and Claude reject an explicit workload. Preview and run receipts show the workload and selected role. This bounded CLI adapter does not guarantee access to image-generation or Computer Use tools: the worker must report `needs-input` if the needed tool is absent. For an ordinary interactive chat, the parent must actually delegate to the appropriate profile; the policy file alone cannot change a running chat's model.

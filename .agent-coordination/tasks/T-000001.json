@@ -15,7 +15,7 @@
   "stage": "complete",
   "owner": "codex:phase01",
   "pendingOwner": null,
-  "worktree": "<Checkout>",
+  "worktree": ".",
   "ownedFiles": [
     "coordination/task.schema.json",
     "README.md",
@@ -27,7 +27,7 @@
   ],
   "handoffs": [],
   "artifacts": [
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000001\\cde8e6cf70b7430ba91ba57304d60d71/qa.json"
+    "./.agent-coordination/artifacts/T-000001/cde8e6cf70b7430ba91ba57304d60d71/qa.json"
   ],
   "runs": [],
   "plan": {

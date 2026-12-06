@@ -17,7 +17,7 @@
   "stage": "complete",
   "owner": "codex:offline-lead",
   "pendingOwner": null,
-  "worktree": "<Checkout>",
+  "worktree": ".",
   "ownedFiles": [
     "README.md",
     "scripts/evaluate-offline.ps1",
@@ -29,11 +29,11 @@
   ],
   "handoffs": [],
   "artifacts": [
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\09bf5dd0ffa944219e90c9870bb19802/qa.json",
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\5d131054eef041e7999dbfa7ac928bf9/qa.json",
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\abe255f0fded41baaeebfd3b097087d0/qa.json",
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\9a5de754ed1449bb83e56e9dca93d501/qa.json",
-    "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\7e13f8f721cc4f5a877c89a10547af15/qa.json"
+    "./.agent-coordination/artifacts/T-000003/09bf5dd0ffa944219e90c9870bb19802/qa.json",
+    "./.agent-coordination/artifacts/T-000003/5d131054eef041e7999dbfa7ac928bf9/qa.json",
+    "./.agent-coordination/artifacts/T-000003/abe255f0fded41baaeebfd3b097087d0/qa.json",
+    "./.agent-coordination/artifacts/T-000003/9a5de754ed1449bb83e56e9dca93d501/qa.json",
+    "./.agent-coordination/artifacts/T-000003/7e13f8f721cc4f5a877c89a10547af15/qa.json"
   ],
   "runs": [],
   "plan": {
@@ -134,9 +134,9 @@
         "exitCode": 0,
         "timedOut": false,
         "durationMs": 235707,
-        "workingDirectory": "<Checkout>",
-        "stdout": "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\7e13f8f721cc4f5a877c89a10547af15\\full-winps.stdout.log",
-        "stderr": "<Checkout>\\.agent-coordination\\artifacts\\T-000003\\7e13f8f721cc4f5a877c89a10547af15\\full-winps.stderr.log"
+        "workingDirectory": ".",
+        "stdout": "./.agent-coordination/artifacts/T-000003/7e13f8f721cc4f5a877c89a10547af15/full-winps.stdout.log",
+        "stderr": "./.agent-coordination/artifacts/T-000003/7e13f8f721cc4f5a877c89a10547af15/full-winps.stderr.log"
       }
     ],
     "manualSummary": "Only remaining full PS5.1 regression; existing PS7 review matches identical118-file source; PS5child uses native installed modules process-only; preserved actual PS7fullpass composed",

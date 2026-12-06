@@ -7,12 +7,12 @@
   "quality": "showcase",
   "startedAt": "2026-11-22T06:53:12.966Z",
   "specification": {
-    "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
+    "path": "./.archify/workflow-handoff-qa-pilot/candidate.json",
     "sha256": "709e739a31ab1f521bcc1b2d0b3d1f5172af1d9ae3128684b1b2bb9a43848860",
     "bytes": 2323
   },
   "artifact": {
-    "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+    "path": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
     "sha256": "c7903ade6299823681331cbdfdfa8d2fd5e869dcbbc220d8d67d702fa13c499d",
     "bytes": 833456
   },
@@ -24,11 +24,11 @@
       "execution": "embedded-in-deliver",
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "<Checkout>\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "./.agents/skills/archify/bin/archify.mjs",
         "deliver",
         "workflow",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "./.archify/workflow-handoff-qa-pilot/candidate.json",
+        "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "--quality",
         "showcase",
         "--json"
@@ -57,11 +57,11 @@
       "durationMs": 481,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "<Checkout>\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "./.agents/skills/archify/bin/archify.mjs",
         "deliver",
         "workflow",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "./.archify/workflow-handoff-qa-pilot/candidate.json",
+        "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "--quality",
         "showcase",
         "--json"
@@ -72,8 +72,8 @@
         "ok": true,
         "command": "deliver",
         "type": "workflow",
-        "input": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\candidate.json",
-        "output": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "input": "./.archify/workflow-handoff-qa-pilot/candidate.json",
+        "output": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "specification": {
           "sha256": "709e739a31ab1f521bcc1b2d0b3d1f5172af1d9ae3128684b1b2bb9a43848860",
           "bytes": 2323
@@ -109,14 +109,14 @@
       "durationMs": 217,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "<Checkout>\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "./.agents/skills/archify/bin/archify.mjs",
         "check",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "--require-provenance"
       ],
       "receipt": {
         "ok": true,
-        "file": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "file": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "artifact": {
           "sha256": "c7903ade6299823681331cbdfdfa8d2fd5e869dcbbc220d8d67d702fa13c499d",
           "bytes": 833456
@@ -245,9 +245,9 @@
       "durationMs": 1664,
       "command": [
         "C:\\Program Files\\nodejs\\node.exe",
-        "<Checkout>\\.agents\\skills\\archify\\bin\\archify.mjs",
+        "./.agents/skills/archify/bin/archify.mjs",
         "browser-check",
-        "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+        "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
         "--json",
         "--require-provenance"
       ],
@@ -262,7 +262,7 @@
         "provenance": "current",
         "deliveryReceiptId": "dc9d96e8-c7b7-4bef-abb3-1526b761ca11",
         "artifact": {
-          "path": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.html",
+          "path": "./.archify/workflow-handoff-qa-pilot/handoff-qa.html",
           "sha256": "c7903ade6299823681331cbdfdfa8d2fd5e869dcbbc220d8d67d702fa13c499d",
           "bytes": 833456
         },
@@ -1401,9 +1401,9 @@
   },
   "diagnostics": [],
   "evidence": {
-    "receipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.finalize.json",
-    "summaryReceipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.finalize-summary.json",
-    "browserCheckReceipt": "<Checkout>\\.archify\\workflow-handoff-qa-pilot\\handoff-qa.browser-check.json"
+    "receipt": "./.archify/workflow-handoff-qa-pilot/handoff-qa.finalize.json",
+    "summaryReceipt": "./.archify/workflow-handoff-qa-pilot/handoff-qa.finalize-summary.json",
+    "browserCheckReceipt": "./.archify/workflow-handoff-qa-pilot/handoff-qa.browser-check.json"
   },
   "visualReview": "not-requested",
   "finishedAt": "2026-11-22T06:53:15.837Z",
