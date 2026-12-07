@@ -13,7 +13,7 @@ namespace AgentCoordination {
             int count;
             while ((count = await reader.ReadAsync(buffer, 0, buffer.Length)) > 0) {
                 if (text.Length + count > maximumCharacters)
-                    throw new IOException("Child output exceeded the 4 Mi-character stream limit.");
+                    throw new IOException("Child output exceeded the " + maximumCharacters + "-character stream limit.");
                 text.Append(buffer, 0, count);
             }
             return text.ToString();
@@ -106,7 +106,7 @@ function Stop-CoordinationChild {
 }
 
 function Invoke-CoordinationProcess {
-    param([string]$Executable, [string[]]$Arguments, [string]$WorkingDirectory, [AllowEmptyString()][string]$InputText = '', [int]$TimeoutSeconds = 600, [string]$LogPrefix)
+    param([string]$Executable, [string[]]$Arguments, [string]$WorkingDirectory, [AllowEmptyString()][string]$InputText = '', [int]$TimeoutSeconds = 600, [string]$LogPrefix, [ValidateRange(1,134217728)][int]$MaximumOutputCharacters = 4194304)
     $invocation = Resolve-CoordinationExecutable $Executable $Arguments
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $invocation.path
@@ -129,15 +129,15 @@ function Invoke-CoordinationProcess {
     try {
         if (-not $process.Start()) { throw "Could not start $Executable." }
         $started = $true
-        $stdoutTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardOutput, 4194304)
-        $stderrTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardError, 4194304)
+        $stdoutTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardOutput, $MaximumOutputCharacters)
+        $stderrTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardError, $MaximumOutputCharacters)
         if ($InputText) {
             $writeTask = $process.StandardInput.WriteAsync($InputText)
             if (-not $writeTask.Wait($TimeoutSeconds * 1000)) { $timedOut = $true; Stop-CoordinationChild $process }
         }
         $process.StandardInput.Close()
         while (-not $timedOut -and -not $process.WaitForExit(100)) {
-            if ($stdoutTask.IsFaulted -or $stderrTask.IsFaulted) { Stop-CoordinationChild $process; throw 'Agent/check output exceeded the bounded capture limit. Narrow its output and rerun.' }
+            if ($stdoutTask.IsFaulted -or $stderrTask.IsFaulted) { Stop-CoordinationChild $process; throw "Agent/check output exceeded the bounded capture limit of $MaximumOutputCharacters characters. Narrow its output and rerun." }
             if ($watch.ElapsedMilliseconds -ge $TimeoutSeconds * 1000) { $timedOut = $true; Stop-CoordinationChild $process }
         }
         if (-not $stdoutTask.Wait(5000) -or -not $stderrTask.Wait(5000)) { throw 'Child output streams did not close after exit. Inspect task-started child processes.' }

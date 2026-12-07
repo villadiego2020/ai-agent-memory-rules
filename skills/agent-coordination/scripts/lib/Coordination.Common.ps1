@@ -1,12 +1,23 @@
 Set-StrictMode -Version Latest
 $script:CoordinationEncoding = [Text.UTF8Encoding]::new($false)
+# Git is a local tool, not an agent: its file listings for the 100,000-file snapshot guard need far more than the 4 Mi agent/check bound.
+$script:CoordinationGitOutputCharacters = 67108864
+
+function Get-CoordinationPathAttributes {
+    param([string]$Path)
+    try { return [IO.File]::GetAttributes($Path) }
+    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $null }
+}
 
 function Assert-CoordinationPath {
-    param([string]$Path)
+    # $Verified holds directories already proven free of reparse points up to the drive root; the walk stops there.
+    param([string]$Path, [Collections.Generic.HashSet[string]]$Verified)
     $current = [IO.Path]::GetFullPath($Path)
     while ($current) {
-        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
-        if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Coordination path cannot traverse a reparse point: $current" }
+        if ($null -ne $Verified -and $Verified.Contains($current)) { return }
+        $attributes = Get-CoordinationPathAttributes $current
+        if ($null -ne $attributes -and ($attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Coordination path cannot traverse a reparse point: $current" }
+        if ($null -ne $Verified -and $null -ne $attributes -and ($attributes -band [IO.FileAttributes]::Directory)) { [void]$Verified.Add($current) }
         $parent = [IO.Path]::GetDirectoryName($current)
         if ($parent -eq $current) { break }
         $current = $parent
@@ -15,7 +26,7 @@ function Assert-CoordinationPath {
 
 function Invoke-CoordinationGit {
     param([string]$Root, [string[]]$Arguments, [switch]$AllowFailure)
-    $result = Invoke-CoordinationProcess -Executable 'git' -Arguments (@('-C',$Root)+@($Arguments)) -WorkingDirectory $Root -TimeoutSeconds 60
+    $result = Invoke-CoordinationProcess -Executable 'git' -Arguments (@('-C',$Root)+@($Arguments)) -WorkingDirectory $Root -TimeoutSeconds 60 -MaximumOutputCharacters $script:CoordinationGitOutputCharacters
     if ($AllowFailure) { return [pscustomobject]@{ output=$result.stdout; exitCode=$result.exitCode; timedOut=$result.timedOut } }
     if ($result.timedOut -or $result.exitCode -ne 0) { throw "Git failed ($($result.exitCode)): $($result.stderr)" }
     return $result.stdout.TrimEnd("`r","`n")
@@ -202,6 +213,86 @@ function Assert-CoordinationOwner {
     if ($Task.execution) { throw "Task has an active execution lease: $($Task.execution.id). Inspect its process before recovery." }
 }
 
+# A cached content hash is reused only while the file keeps its length and write time and had been
+# written well before it was hashed, so a rewrite inside that window is always hashed again (Git's racy-write rule).
+$script:CoordinationHashCacheRacyTicks = [TimeSpan]::FromSeconds(2).Ticks
+
+function Get-CoordinationHashCachePath {
+    param($Context)
+    $artifacts = Join-Path $Context.board 'artifacts'
+    if (-not [IO.Directory]::Exists($artifacts)) { return $null }
+    $rootText = [IO.Path]::GetFullPath($Context.root).TrimEnd('\','/').ToLowerInvariant()
+    $algorithm = [Security.Cryptography.SHA256]::Create()
+    try { $key = ([BitConverter]::ToString($algorithm.ComputeHash($script:CoordinationEncoding.GetBytes($rootText)))).Replace('-','').Substring(0,16).ToLowerInvariant() }
+    finally { $algorithm.Dispose() }
+    return (Join-Path $artifacts "snapshot-cache/$key.tsv")
+}
+
+function Read-CoordinationHashCache {
+    param([string]$Path)
+    $entries = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    if (-not $Path -or -not [IO.File]::Exists($Path)) { return ,$entries }
+    foreach ($line in [IO.File]::ReadAllLines($Path, $script:CoordinationEncoding)) {
+        $fields = $line.Split([char]9)
+        if ($fields.Count -ne 5 -or $fields[3] -notmatch '^[0-9A-F]{64}$') { continue }
+        $length = 0L; $ticks = 0L; $recorded = 0L
+        if (-not ([long]::TryParse($fields[1], [ref]$length) -and [long]::TryParse($fields[2], [ref]$ticks) -and [long]::TryParse($fields[4], [ref]$recorded))) { continue }
+        $entries[$fields[0]] = [pscustomobject]@{ length = $length; ticks = $ticks; hash = $fields[3]; recorded = $recorded }
+    }
+    return ,$entries
+}
+
+function Get-CoordinationFileHash {
+    param([string]$Path, [string]$Name, $Cached, $Current, [Security.Cryptography.HashAlgorithm]$Hasher)
+    $info = [IO.FileInfo]::new($Path)
+    $length = $info.Length
+    $ticks = $info.LastWriteTimeUtc.Ticks
+    $entry = $null
+    if ($Cached.TryGetValue($Name, [ref]$entry) -and $entry.length -eq $length -and $entry.ticks -eq $ticks -and $ticks -lt ($entry.recorded - $script:CoordinationHashCacheRacyTicks)) {
+        $Current[$Name] = $entry
+        return $entry.hash
+    }
+    $recorded = [DateTime]::UtcNow.Ticks
+    $stream = [IO.File]::OpenRead($Path)
+    try { $digest = $Hasher.ComputeHash($stream) } finally { $stream.Dispose() }
+    $hash = ([BitConverter]::ToString($digest)).Replace('-','')
+    if ($Name.IndexOfAny([char[]]@(9,10,13)) -lt 0) { $Current[$Name] = [pscustomobject]@{ length = $length; ticks = $ticks; hash = $hash; recorded = $recorded } }
+    return $hash
+}
+
+function Save-CoordinationHashCache {
+    param([string]$Path, $Cached, $Current)
+    if (-not $Path) { return }
+    $unchanged = $Cached.Count -eq $Current.Count
+    if ($unchanged) {
+        foreach ($pair in $Current.GetEnumerator()) {
+            $previous = $null
+            if (-not ($Cached.TryGetValue($pair.Key, [ref]$previous) -and [object]::ReferenceEquals($previous, $pair.Value))) { $unchanged = $false; break }
+        }
+    }
+    if ($unchanged) { return }
+    $directory = [IO.Path]::GetDirectoryName($Path)
+    Assert-CoordinationPath $directory
+    [void][IO.Directory]::CreateDirectory($directory)
+    $builder = [Text.StringBuilder]::new()
+    foreach ($pair in $Current.GetEnumerator()) {
+        $entry = $pair.Value
+        [void]$builder.Append($pair.Key).Append("`t").Append($entry.length).Append("`t").Append($entry.ticks).Append("`t").Append($entry.hash).Append("`t").Append($entry.recorded).Append("`n")
+    }
+    $temporary = "$Path.$PID.$([guid]::NewGuid().ToString('N')).tmp"
+    [IO.File]::WriteAllText($temporary, $builder.ToString(), $script:CoordinationEncoding)
+    try {
+        # [NullString]::Value: PowerShell would pass $null to a string parameter as '' (an illegal backup path).
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary, $Path, [NullString]::Value) } else { [IO.File]::Move($temporary, $Path) }
+    }
+    catch [IO.IOException], [UnauthorizedAccessException] {
+        Write-Warning "Snapshot hash cache was not saved ($($_.Exception.Message)); the next snapshot hashes those files again."
+    }
+    finally {
+        if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
+    }
+}
+
 function Get-CoordinationSnapshot {
     param($Context, [switch]$WithFiles)
     $root = $Context.root
@@ -222,15 +313,25 @@ function Get-CoordinationSnapshot {
     $lines = [Collections.Generic.List[string]]::new()
     $fileMap = @{}
     $lines.Add("HEAD=$head"); $lines.Add("INDEX=$index")
-    foreach ($name in $names) {
-        $path = Join-Path $root $name
-        Assert-CoordinationPath $path
-        if (Test-Path -LiteralPath $path -PathType Leaf) { $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
-        elseif (Test-Path -LiteralPath $path -PathType Container) { throw "Submodule/directory '$name' needs its own task board; source snapshot cannot certify its contents." }
-        else { $hash = 'DELETED' }
-        $lines.Add("$name=$hash")
-        $fileMap[$name] = $hash
+    # Each directory is checked for reparse points once per snapshot instead of once per file below it.
+    $verified = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $cachePath = Get-CoordinationHashCachePath $Context
+    $cached = Read-CoordinationHashCache $cachePath
+    $current = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
+    $fileHasher = [Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($name in $names) {
+            $path = Join-Path $root $name
+            Assert-CoordinationPath $path $verified
+            if ([IO.File]::Exists($path)) { $hash = Get-CoordinationFileHash $path $name $cached $current $fileHasher }
+            elseif ([IO.Directory]::Exists($path)) { throw "Submodule/directory '$name' needs its own task board; source snapshot cannot certify its contents." }
+            else { $hash = 'DELETED' }
+            $lines.Add("$name=$hash")
+            $fileMap[$name] = $hash
+        }
     }
+    finally { $fileHasher.Dispose() }
+    Save-CoordinationHashCache $cachePath $cached $current
     $algorithm = [Security.Cryptography.SHA256]::Create()
     try {
         $bytes = $algorithm.ComputeHash($script:CoordinationEncoding.GetBytes(($lines -join "`n")))
