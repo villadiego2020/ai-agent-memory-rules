@@ -1,5 +1,6 @@
 # BUGS
 
+- PROJ-013: Board snapshots failed on a ~56k-file Unity repository (git listing over the 4 Mi agent bound) and would have taken 30+ minutes; git got its own bound, reparse checks and content hashes are cached with identical snapshot values; new tests and installed copies verified. [detail](archive/PROJ-013.md)
 - PROJ-011: Fixed rejected CI shell expression while preserving both Windows PowerShell jobs; independent wrapper probes and hosted CI passed. [detail](archive/PROJ-011.md)
 
 # IMPROVE / OPTIMIZE
