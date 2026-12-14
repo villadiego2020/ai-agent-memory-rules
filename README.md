@@ -55,7 +55,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 
 - งานบั๊กเริ่มจากอาการที่คาดหวัง อาการจริง และหลักฐานยืนยันสาเหตุ งาน feature ความเสี่ยงกลางหรือสูงระบุ requirements, non-goals และวิธีตรวจแต่ละเงื่อนไขรับงาน [ดู readiness contract](skills/agent-coordination/references/readiness.md)
 - งาน 3D ที่ส่งต่อกันเป็นลำดับ ให้ผู้ใช้ตรวจผลงานแต่ละขั้นก่อนเริ่มขั้นถัดไป
 
-นโยบายโมเดลเลือกตามขั้นตอนที่กำลังทำ เช่น Codex ใช้ GPT-6.2 Sol/medium สำหรับเขียนโค้ดทั่วไป, GPT-6.2 Astra/medium สำหรับสร้างภาพ raster และ GPT-6.1 Terra/medium สำหรับ Computer Use ค่าในโปรไฟล์ Codex มีลำดับเหนือค่า spawn และ global defaults การ dispatch ผ่าน CLI เลือก workload ด้วย `-Workload` และความสามารถของเครื่องมือขึ้นกับ runtime ที่เรียก [ดู model policy](skills/agent-coordination/model-policy.json)
+นโยบายโมเดลเลือกตามขั้นตอนที่กำลังทำ เช่น Codex ใช้ GPT-6.2 Sol/medium สำหรับเขียนโค้ดทั่วไป, GPT-6.3 Astra/high สำหรับ Review, Network และงานเสี่ยงสูง, GPT-6.3 Astra/medium สำหรับสร้างภาพ raster และ GPT-6.1 Terra/medium สำหรับ Computer Use ค่าในโปรไฟล์ Codex มีลำดับเหนือค่า spawn และ global defaults การ dispatch ผ่าน CLI เลือก workload ด้วย `-Workload` และความสามารถของเครื่องมือขึ้นกับ runtime ที่เรียก [ดู model policy](skills/agent-coordination/model-policy.json)
 
 ### ส่งต่องานระหว่าง Claude และ Codex
 

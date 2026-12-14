@@ -88,7 +88,7 @@ foreach ($workload in @('image', 'computer')) {
 }
 foreach ($codexAgentFile in $codexAgentFiles) {
     $content = [System.IO.File]::ReadAllText($codexAgentFile.FullName, [System.Text.Encoding]::UTF8)
-    if ($content -notmatch '(?im)^\s*model\s*=\s*"gpt-6(?:-luna|\.1-terra|\.2-(?:sol|astra))"') {
+    if ($content -notmatch '(?im)^\s*model\s*=\s*"gpt-6(?:-luna|\.1-terra|\.2-sol|\.3-astra)"') {
         Add-ContractFailure -Message "codex/agents/$($codexAgentFile.Name) must select a supported GPT-6 model tier."
     }
     if ($content -notmatch '(?im)^\s*model_reasoning_effort\s*=\s*"(?:low|medium|high|xhigh|max|ultra)"') {

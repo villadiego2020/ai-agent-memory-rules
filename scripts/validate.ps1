@@ -223,7 +223,7 @@ foreach ($agentName in $expectedCodexAgentNames) {
     if ($agentContent -notmatch "(?m)^name\s*=\s*`"$([regex]::Escape($agentName))`"\s*$") {
         Add-ValidationFailure -Message "$agentName.toml has a name that does not match its filename."
     }
-    if ($agentContent -notmatch '(?im)^model\s*=\s*"gpt-6(?:-luna|\.1-terra|\.2-(?:sol|astra))"') {
+    if ($agentContent -notmatch '(?im)^model\s*=\s*"gpt-6(?:-luna|\.1-terra|\.2-sol|\.3-astra)"') {
         Add-ValidationFailure -Message "$agentName.toml must select a supported GPT-6 model."
     }
     if ($agentContent -notmatch '(?im)^model_reasoning_effort\s*=\s*"(?:low|medium|high|xhigh|max|ultra)"') {
