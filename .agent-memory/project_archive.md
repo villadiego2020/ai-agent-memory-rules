@@ -13,6 +13,8 @@
 
 # FEATURE
 
+- PROJ-006: Shared Claude/Codex workflow completed with opt-in Windows Terminal dispatch, real two-way CLI review, scoped QA and isolated Link verification on both PowerShell hosts. [detail](archive/PROJ-006.md)
+
 - PROJ-012: Added offline evaluator canaries, strict JSON/usage provenance and immutable reports; independent 55-case checks and sixteen-script full regressions passed on PowerShell 5.1/7 without changing live rules or routing. [detail](archive/PROJ-012.md)
 
 - PROJ-010: Added contract/environment evidence freshness, cross-host hash compatibility and independent drift checks; recorded original baseline and composed final both-host verification. [detail](archive/PROJ-010.md)
