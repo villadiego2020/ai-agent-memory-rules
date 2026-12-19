@@ -7,4 +7,5 @@
 - Carry forward failed attempts and rejected hypotheses from the handoff. Restating the plan does not reset them.
 - Report only checks you actually ran, with their observed result. A build alone does not prove behavior or visual correctness.
 - If a required tool, permission or input is missing, return needs-input and name it. Do not substitute a different tool or claim success.
+- Implementation only: if the work is ready and the sole blocker is permission to run checks already in plan.checks, return needs-input with limitations exactly ["coordinator-qa"], concrete implementation evidence and changedFiles. Do not request broader permissions. The coordinator runs the planned checks after any required review. For other blockers, describe them normally.
 - Review: judge the real diff and evidence yourself. Flag concrete defects and unmet acceptance criteria, including cases the existing tests miss.

@@ -1,5 +1,17 @@
 # Offline evaluation
 
+## Comparing two runs
+
+```powershell
+pwsh -NoProfile -File scripts/evaluate-offline.ps1 -BaselinePath before.json -InputPath after.json -OutputPath comparison.json
+```
+
+Supply two raw v1 manifests. The evaluator and fixture IDs and versions must match exactly, as must the case-sensitive set of run IDs. Order does not matter. The report embeds both normalized reports, their original SHA-256 hashes and denominators. Deltas are candidate minus baseline. A pass becoming a failure is a regression. Losing a graded result is reported separately as coverage loss. Inspect the individual IDs even when the net pass count is unchanged.
+
+Each token delta is null unless both totals are known. A comparison returns exit 2 when either report is incomplete, even if quality improved. Incompatible input is rejected. Output creation preserves both input files and refuses to overwrite an earlier report. Record comparable conditions and examine model attribution before drawing conclusions about efficiency. This tool does not infer elapsed time or prices from tokens.
+
+## Single-run normalization
+
 [The offline evaluation script](../scripts/evaluate-offline.ps1) normalizes a supplied synthetic evidence manifest;
 it never runs an evaluator, model CLI, provider API, or commands from that file.
 It is a standalone instrument, with no changes to live QA gates, manual checks,

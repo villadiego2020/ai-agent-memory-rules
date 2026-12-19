@@ -18,6 +18,18 @@ namespace AgentCoordination {
             }
             return text.ToString();
         }
+
+        public static async Task<string> ReadPrefixAsync(StreamReader reader, int maximumCharacters) {
+            var text = new StringBuilder();
+            var buffer = new char[4096];
+            int count;
+            // Read one extra character as a truncation sentinel and still drain the pipe.
+            while ((count = await reader.ReadAsync(buffer, 0, buffer.Length)) > 0) {
+                int remaining = maximumCharacters + 1 - text.Length;
+                if (remaining > 0) text.Append(buffer, 0, Math.Min(count, remaining));
+            }
+            return text.ToString();
+        }
     }
 }
 '@
@@ -106,7 +118,7 @@ function Stop-CoordinationChild {
 }
 
 function Invoke-CoordinationProcess {
-    param([string]$Executable, [string[]]$Arguments, [string]$WorkingDirectory, [AllowEmptyString()][string]$InputText = '', [int]$TimeoutSeconds = 600, [string]$LogPrefix, [ValidateRange(1,134217728)][int]$MaximumOutputCharacters = 4194304)
+    param([string]$Executable, [string[]]$Arguments, [string]$WorkingDirectory, [AllowEmptyString()][string]$InputText = '', [int]$TimeoutSeconds = 600, [string]$LogPrefix, [ValidateRange(1,134217728)][int]$MaximumOutputCharacters = 4194304, [switch]$RetainStdoutPrefix, [switch]$OmitStdoutLog)
     $invocation = Resolve-CoordinationExecutable $Executable $Arguments
     $start = [Diagnostics.ProcessStartInfo]::new()
     $start.FileName = $invocation.path
@@ -127,12 +139,28 @@ function Invoke-CoordinationProcess {
     $timedOut = $false
     $started = $false
     try {
-        if (-not $process.Start()) { throw "Could not start $Executable." }
-        $started = $true
-        $stdoutTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardOutput, $MaximumOutputCharacters)
+        # .NET Framework initializes the redirected writer using the console input encoding.
+        # Its auto-flush can send a BOM at launch, even when stdin is written as raw bytes.
+        $consoleInputEncoding = $null
+        if (-not $start.PSObject.Properties['StandardInputEncoding']) {
+            $inheritedEncoding = [Console]::InputEncoding
+            if ($inheritedEncoding.GetPreamble().Length -gt 0) {
+                $consoleInputEncoding = $inheritedEncoding
+            }
+        }
+        try {
+            if ($consoleInputEncoding) { [Console]::InputEncoding = $script:CoordinationEncoding }
+            $started = $process.Start()
+        } finally {
+            if ($consoleInputEncoding) { [Console]::InputEncoding = $consoleInputEncoding }
+        }
+        if (-not $started) { throw "Could not start $Executable." }
+        $stdoutTask = if ($RetainStdoutPrefix) { [AgentCoordination.BoundedCapture]::ReadPrefixAsync($process.StandardOutput, $MaximumOutputCharacters) }
+        else { [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardOutput, $MaximumOutputCharacters) }
         $stderrTask = [AgentCoordination.BoundedCapture]::ReadAsync($process.StandardError, $MaximumOutputCharacters)
         if ($InputText) {
-            $writeTask = $process.StandardInput.WriteAsync($InputText)
+            $inputBytes = $script:CoordinationEncoding.GetBytes($InputText)
+            $writeTask = $process.StandardInput.BaseStream.WriteAsync($inputBytes, 0, $inputBytes.Length)
             if (-not $writeTask.Wait($TimeoutSeconds * 1000)) { $timedOut = $true; Stop-CoordinationChild $process }
         }
         $process.StandardInput.Close()
@@ -144,7 +172,7 @@ function Invoke-CoordinationProcess {
         $stdout = $stdoutTask.Result
         $stderr = $stderrTask.Result
         if ($LogPrefix) {
-            [IO.File]::WriteAllText("$LogPrefix.stdout.log", $stdout, $script:CoordinationEncoding)
+            if (-not $OmitStdoutLog) { [IO.File]::WriteAllText("$LogPrefix.stdout.log", $stdout, $script:CoordinationEncoding) }
             [IO.File]::WriteAllText("$LogPrefix.stderr.log", $stderr, $script:CoordinationEncoding)
         }
         [pscustomobject]@{ exitCode = $process.ExitCode; timedOut = $timedOut; durationMs = $watch.ElapsedMilliseconds; stdout = $stdout; stderr = $stderr; executable = $invocation.path; arguments = @($invocation.arguments); workingDirectory = $WorkingDirectory }
@@ -160,7 +188,7 @@ function Get-CoordinationCliInvocation {
     $writable = $Phase -eq 'implement'
     if ($Runtime -eq 'codex') {
         $mode = if ($writable) { 'workspace-write' } else { 'read-only' }
-        $arguments = @('--ask-for-approval','never','exec','--cd',$Root,'--sandbox',$mode,'--model',[string]$Model.model,'--config',('model_reasoning_effort="' + $Model.effort + '"'),'--ephemeral','--output-schema',$SchemaPath,'--output-last-message',$ResponsePath,'-')
+        $arguments = @('--ask-for-approval','never','exec','--json','--cd',$Root,'--sandbox',$mode,'--model',[string]$Model.model,'--config',('model_reasoning_effort="' + $Model.effort + '"'),'--ephemeral','--output-schema',$SchemaPath,'--output-last-message',$ResponsePath,'-')
     } else {
         $mode = if ($writable) { 'acceptEdits' } else { 'dontAsk' }
         $tools = if ($writable) { 'Read,Edit,Write,Grep,Glob,Bash' } else { 'Read,Grep,Glob' }

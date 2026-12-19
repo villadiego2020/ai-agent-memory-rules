@@ -20,6 +20,14 @@ This adapts the observe, playbook, evidence and context economy principles of [p
 
 ## Claude/Codex division of labor
 
+For a shell-dependent Codex CLI phase launched from Codex Desktop on Windows, use the [Windows Terminal procedure](references/commands.md#windows-desktop-shell-access) when a separate standard-user window is allowed. Keep the phase sandbox and existing owner. If a direct launch reports unavailable app runtime provisioning, inspect partial work and the lease before any explicit retry. Never assume that CLI exit 0 proves a shell command ran.
+
+Preview the phase budget before sending a large brief. Inspect omission notices and narrow the task or increase the budget if critical evidence would be missing. After a substantial task or repeated failures, run `coordination.ps1 insights -Id <task> -Json`. Review recurring signals against the referenced receipts before proposing a specific change to the user. Never let a suggestion change rules, routing or Memory automatically.
+
+Before large dispatches, use `orchestrate -Preflight` with required tool names. Verify tool access in the actual runtime when it matters. For interrupted work use `coordination resume -Id ... -Json` and inspect current source before continuing. Run `coordination reconcile` for suspected Memory drift. These reports neither claim a task nor approve a gate.
+
+Keep core checks unscoped. Use optional `paths` only for supplemental checks whose dependencies are understood. If implementation returns `pendingQa`, the coordinator must inspect the evidence, arrange required independent review and run the planned QA. A successful dispatch alone never closes a task. See [commands](references/commands.md) for the exact steps.
+
 Use this default split when both runtimes are available. The user or project may assign work differently.
 
 | Responsibility | Default runtime |

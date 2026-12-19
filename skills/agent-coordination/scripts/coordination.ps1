@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory, Position=0)][ValidateSet('init','new','show','list','plan','claim','handoff','release','review','qa','complete','validate','migrate','worktree','recover')][string]$Action,
+    [Parameter(Mandatory, Position=0)][ValidateSet('init','new','show','list','plan','claim','handoff','release','review','qa','complete','validate','migrate','worktree','recover','resume','reconcile','insights')][string]$Action,
     [string]$ProjectPath=(Get-Location).Path,
     [string]$Id='', [string]$Title='', [string]$Goal='', [string[]]$Acceptance=@(),
     [ValidateSet('low','medium','high')][string]$Risk='medium',
@@ -93,8 +93,30 @@ if ($Action -eq 'validate') {
     return
 }
 
+if ($Action -eq 'insights') {
+    . (Join-Path $PSScriptRoot 'lib/WorkflowInsights.ps1')
+    Get-WorkflowInsights $context $Id | ConvertTo-Json -Depth 12
+    return
+}
+
+if ($Action -eq 'reconcile') {
+    . (Join-Path $PSScriptRoot 'lib/Reconciliation.ps1')
+    Get-CoordinationReconciliation $context | ConvertTo-Json -Depth 40
+    return
+}
+
 if (-not $Id) { throw "$Action requires -Id." }
 if ($Action -eq 'show') { Invoke-CoordinationLock $context { Read-CoordinationTask $context $Id -AllowLegacy | ConvertTo-Json -Depth 40 }; return }
+if ($Action -eq 'resume') {
+    . (Join-Path $PSScriptRoot 'lib/BoardInsights.ps1')
+    $resumeState=Get-CoordinationResume $context $Id
+    if ($Json) { $resumeState | ConvertTo-Json -Depth 40 }
+    else {
+        Write-Output "$Id next action: $($resumeState.nextAction). $($resumeState.reason)"
+        Write-Output "Review: $($resumeState.reviewState). QA: $($resumeState.qaState). Use -Json to inspect the latest handoff, run and evidence."
+    }
+    return
+}
 
 if ($Action -eq 'qa') {
     $runId=[Guid]::NewGuid().ToString('N')
@@ -108,6 +130,7 @@ if ($Action -eq 'qa') {
     $target=Get-CoordinationTaskContext $context $observed
     $freshness=Get-CoordinationFreshness $observed
     $snapshot=Get-CoordinationSnapshot $target
+    $selection=Get-CoordinationQaSelection $observed $target
     $prepared=Invoke-CoordinationLock $context {
         $task=Read-CoordinationTask $context $Id
         Assert-CoordinationOwner $task $Owner
@@ -125,7 +148,9 @@ if ($Action -eq 'qa') {
     try {
         Assert-CoordinationPath $artifactDirectory
         $null=New-Item -ItemType Directory -Path $artifactDirectory -Force
+        Write-CoordinationJson (Join-Path $artifactDirectory 'selection.json') $selection
         foreach ($check in @($prepared.task.plan.checks)) {
+            if ($check.name -cnotin $selection.selected) { continue }
             $working=Resolve-CoordinationDirectory $prepared.target $check.workingDirectory
             $prefix=Join-Path $artifactDirectory $check.name
             $remaining=$TimeoutSeconds-[int][Math]::Floor($qaWatch.Elapsed.TotalSeconds)
@@ -136,12 +161,15 @@ if ($Action -eq 'qa') {
             if ($result.timedOut -or $result.exitCode -ne 0) { $failure="QA check '$($check.name)' failed (exit $($result.exitCode), timeout $($result.timedOut))."; break }
         }
         if ((Get-CoordinationSnapshot $prepared.target) -ne $prepared.snapshot) { $sourceChanged=$true; $failure='Source changed during QA. Re-review the new snapshot and rerun acceptance checks.' }
-        elseif (-not $failure -and $Verdict -eq 'fail') { $failure='Manual/runtime acceptance failed; inspect QA summary and evidence.' }
+        elseif (-not $failure) {
+            Assert-CoordinationCurrentQaSelection $prepared.task $prepared.target $selection
+            if ($Verdict -eq 'fail') { $failure='Manual/runtime acceptance failed; inspect QA summary and evidence.' }
+        }
     } catch { $failure=$_.Exception.Message }
     $finalFailure=Invoke-CoordinationLock $context {
         $task=Read-CoordinationTask $context $Id
         if (-not $task.execution -or $task.execution.id -ne $runId) { throw 'QA execution lease changed unexpectedly; results were not applied.' }
-        $receipt=[pscustomobject]@{ snapshot=$prepared.snapshot; freshness=$prepared.freshness; passed=($failure -eq ''); checks=@($results); manualSummary=$Summary; manualEvidence=@($Evidence); failure=$failure; recordedAt=[DateTime]::UtcNow.ToString('o') }
+        $receipt=[pscustomobject]@{ snapshot=$prepared.snapshot; freshness=$prepared.freshness; passed=($failure -eq ''); checks=@($results); selection=$selection; manualSummary=$Summary; manualEvidence=@($Evidence); failure=$failure; recordedAt=[DateTime]::UtcNow.ToString('o') }
         $freshnessChanged=$true
         try { $freshnessChanged=(Get-CoordinationFreshness $task) -cne $prepared.freshness } catch { $freshnessChanged=$true }
         if ($freshnessChanged) { $failure='Requirement contract or environment changed during QA.'; $receipt.passed=$false; $receipt.failure=$failure; $sourceChanged=$true }
@@ -189,6 +217,9 @@ if ($Action -eq 'complete') {
     $completionTask=Invoke-CoordinationLock $context { $item=Read-CoordinationTask $context $Id; Assert-CoordinationOwner $item $Owner; $item }
     $completionContext=Get-CoordinationTaskContext $context $completionTask
     $completionSnapshot=Get-CoordinationSnapshot $completionContext
+    if ($completionTask.qa -and $completionTask.qa.snapshot -eq $completionSnapshot -and $completionTask.qa.PSObject.Properties['selection']) {
+        Assert-CoordinationCurrentQaSelection $completionTask $completionContext $completionTask.qa.selection
+    }
 }
 
 Invoke-CoordinationLock $context {
@@ -212,8 +243,9 @@ Invoke-CoordinationLock $context {
     if ($Action -eq 'recover') {
         Assert-CoordinationIdentity $Owner
         if ($task.owner -cne $Owner -or -not $Reason -or -not $task.execution) { throw 'recover requires the current owner, an execution lease and -Reason.' }
-        $process=Get-Process -Id $task.execution.pid -ErrorAction SilentlyContinue
-        if ($process -and $process.StartTime.ToUniversalTime().ToString('o') -eq $task.execution.processStartedAt) { throw 'Coordinator process is still alive. Wait for it or stop only your task-started process before recovery.' }
+        $leaseState=Get-CoordinationLeaseState $task.execution
+        if ($leaseState -eq 'active') { throw 'Coordinator process is still alive. Wait for it or stop only your task-started process before recovery.' }
+        if ($leaseState -ne 'stale') { throw 'Cannot confirm that the coordinator lease is stale. Inspect its process before recovery.' }
         $task.execution=$null; Clear-CoordinationGates $task; $task.status='blocked'
         Set-CoordinationProperty $task 'recovery' ([pscustomobject]@{ owner=$Owner; reason=$Reason; recordedAt=[DateTime]::UtcNow.ToString('o') })
         Save-CoordinationTask $context $task

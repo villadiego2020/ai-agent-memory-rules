@@ -247,3 +247,137 @@ function ConvertTo-PortableJson {
 
     return ($Value | ConvertTo-Json -Depth 20) + [Environment]::NewLine
 }
+
+function Get-MemoryRulesManagedFiles {
+    param(
+        [Parameter(Mandatory)][string]$SelectedPlatform,
+        [Parameter(Mandatory)][string]$RepositoryRoot,
+        [Parameter(Mandatory)][string]$ConfigurationHome,
+        [string]$CodexSkillsHome = ''
+    )
+
+    $files = [System.Collections.Generic.List[object]]::new()
+    if ($SelectedPlatform -eq 'Codex') {
+        $files.Add([pscustomobject]@{
+            Source = Join-Path $RepositoryRoot 'codex/AGENTS.md'
+            Target = Join-Path $ConfigurationHome 'AGENTS.md'
+            Overlay = Join-Path $ConfigurationHome 'AGENTS.local.md'
+        })
+
+        Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'codex/agents') -Filter '*.toml' -File |
+            Sort-Object Name |
+            ForEach-Object {
+                $files.Add([pscustomobject]@{
+                    Source = $_.FullName
+                    Target = Join-Path $ConfigurationHome "agents/$($_.Name)"
+                })
+            }
+
+        $files.Add([pscustomobject]@{
+            Source = Join-Path $RepositoryRoot 'codex/hooks/load-project-memory.ps1'
+            Target = Join-Path $ConfigurationHome 'hooks/load-project-memory.ps1'
+        })
+    } else {
+        $files.Add([pscustomobject]@{
+            Source = Join-Path $RepositoryRoot 'RULES.md'
+            Target = Join-Path $ConfigurationHome 'CLAUDE.md'
+        })
+
+        Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'agents') -Filter '*.md' -File |
+            Where-Object Name -ne 'README.md' |
+            Sort-Object Name |
+            ForEach-Object {
+                $files.Add([pscustomobject]@{
+                    Source = $_.FullName
+                    Target = Join-Path $ConfigurationHome "agents/$($_.Name)"
+                })
+            }
+    }
+
+    $skillsHome = if ($SelectedPlatform -eq 'Codex') { Get-CodexSkillsHome -OverridePath $CodexSkillsHome } else { Join-Path $ConfigurationHome 'skills' }
+    foreach ($skillFile in @(Get-SharedSkillManagedFiles -RepositoryRoot $RepositoryRoot -ConfigurationHome $ConfigurationHome -SkillsHome $skillsHome)) {
+        $files.Add($skillFile)
+    }
+    return $files
+}
+
+function Get-ManagedFileOverlayPath {
+    param([Parameter(Mandatory)]$ManagedFile)
+
+    if (-not $ManagedFile.PSObject.Properties['Overlay']) {
+        return ''
+    }
+    $overlayPath = [string]$ManagedFile.Overlay
+    if (-not (Test-Path -LiteralPath $overlayPath)) {
+        return ''
+    }
+
+    Assert-MemoryPathIsNotReparsePoint -Path $overlayPath -Purpose 'Local rules overlay'
+    if (-not (Test-Path -LiteralPath $overlayPath -PathType Leaf)) {
+        throw "Installation stopped because the local rules overlay is not a file: $overlayPath"
+    }
+    if ((Read-OverlayText -Path $overlayPath).Trim().Length -eq 0) {
+        return ''
+    }
+    return $overlayPath
+}
+
+function Read-OverlayText {
+    param([Parameter(Mandatory)][string]$Path)
+
+    $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+    $reader = [System.IO.StreamReader]::new($Path, $strictUtf8, $true)
+    try {
+        return $reader.ReadToEnd()
+    } catch [System.Text.DecoderFallbackException] {
+        throw "Installation stopped because the local rules overlay is not valid UTF-8 or UTF-16 text: $Path"
+    } finally {
+        $reader.Dispose()
+    }
+}
+
+function Get-ComposedRulesText {
+    param(
+        [Parameter(Mandatory)][string]$SourcePath,
+        [Parameter(Mandatory)][string]$OverlayPath
+    )
+
+    $sourceText = [System.IO.File]::ReadAllText($SourcePath).TrimEnd()
+    $overlayText = (Read-OverlayText -Path $OverlayPath).Trim()
+    $overlayName = [System.IO.Path]::GetFileName($OverlayPath)
+    return "$sourceText`n`n<!-- Local additions from $overlayName; edit that file and reinstall instead of editing here. -->`n`n$overlayText`n"
+}
+
+function Get-TextSha256 {
+    param([Parameter(Mandatory)][string]$Text)
+
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hashBytes = $algorithm.ComputeHash([System.Text.UTF8Encoding]::new($false).GetBytes($Text))
+        return ([System.BitConverter]::ToString($hashBytes)).Replace('-', '')
+    } finally {
+        $algorithm.Dispose()
+    }
+}
+
+function Test-ManagedFileCurrent {
+    param(
+        [Parameter(Mandatory)]$ManagedFile,
+        [Parameter(Mandatory)][string]$InstallMode
+    )
+
+    if ($InstallMode -eq 'Link') {
+        return Test-SymbolicLinkTargetsPath -LinkPath $ManagedFile.Target -ExpectedTarget $ManagedFile.Source
+    }
+
+    $overlayPath = Get-ManagedFileOverlayPath -ManagedFile $ManagedFile
+    if ($overlayPath) {
+        if (-not (Test-Path -LiteralPath $ManagedFile.Target -PathType Leaf)) {
+            return $false
+        }
+        $expectedHash = Get-TextSha256 -Text (Get-ComposedRulesText -SourcePath $ManagedFile.Source -OverlayPath $overlayPath)
+        return (Get-FileSha256 -Path $ManagedFile.Target) -eq $expectedHash
+    }
+
+    return Test-FileContentEqual -FirstPath $ManagedFile.Source -SecondPath $ManagedFile.Target
+}

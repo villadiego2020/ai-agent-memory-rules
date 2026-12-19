@@ -191,7 +191,12 @@ function Assert-CoordinationTask {
         foreach ($name in @('snapshot','passed','checks','manualSummary','manualEvidence','failure','recordedAt')) { if (-not $Task.qa.PSObject.Properties[$name]) { throw "Task QA is missing '$name'." } }
         if ($Task.qa.passed -isnot [bool] -or $Task.qa.snapshot -notmatch '^[0-9a-f]{64}$' -or $Task.qa.checks -isnot [array] -or $Task.qa.manualEvidence -isnot [array]) { throw 'Malformed QA receipt.' }
         if ($Task.qa.passed -and $Task.plan) {
-            if ($Task.qa.checks.Count -ne $Task.plan.checks.Count -or @($Task.qa.checks | Where-Object { $_.exitCode -ne 0 -or $_.timedOut }).Count -gt 0) { throw 'Successful QA must contain a passing receipt for every planned check.' }
+            $requiredChecks=@($Task.plan.checks | ForEach-Object name)
+            if ($Task.qa.PSObject.Properties['selection']) {
+                Assert-CoordinationQaSelection $Task $Task.qa.selection
+                $requiredChecks=@($Task.qa.selection.selected)
+            }
+            if (-not (Test-CoordinationSequenceEqual @($Task.qa.checks | ForEach-Object name) $requiredChecks) -or @($Task.qa.checks | Where-Object { $_.exitCode -ne 0 -or $_.timedOut }).Count -gt 0) { throw 'Successful QA must contain a passing receipt for every selected planned check.' }
             if (($Task.plan.requireRuntimeEvidence -or -not $Task.plan.checks.Count) -and (-not $Task.qa.manualSummary -or -not $Task.qa.manualEvidence.Count)) { throw 'Successful QA is missing required manual/runtime acceptance evidence.' }
         }
     }
@@ -294,7 +299,7 @@ function Save-CoordinationHashCache {
 }
 
 function Get-CoordinationSnapshot {
-    param($Context, [switch]$WithFiles)
+    param($Context, [switch]$WithFiles, [switch]$NoCacheWrite)
     $root = $Context.root
     Assert-CoordinationPath $root
     $head = 'no-git'
@@ -331,7 +336,7 @@ function Get-CoordinationSnapshot {
         }
     }
     finally { $fileHasher.Dispose() }
-    Save-CoordinationHashCache $cachePath $cached $current
+    if (-not $NoCacheWrite) { Save-CoordinationHashCache $cachePath $cached $current }
     $algorithm = [Security.Cryptography.SHA256]::Create()
     try {
         $bytes = $algorithm.ComputeHash($script:CoordinationEncoding.GetBytes(($lines -join "`n")))
@@ -464,6 +469,139 @@ function Assert-CoordinationCheck {
     if ($Check.executable -isnot [string] -or [string]::IsNullOrWhiteSpace($Check.executable) -or $Check.arguments -isnot [array] -or ($Check.timeoutSeconds -isnot [int] -and $Check.timeoutSeconds -isnot [long]) -or $Check.timeoutSeconds -lt 1 -or $Check.timeoutSeconds -gt 3600) { throw 'Each check requires an executable, string-array arguments, and a 1-3600 second integer timeout.' }
     foreach ($arg in $Check.arguments) { if ($arg -isnot [string]) { throw 'QA arguments must be strings; shell expression evaluation is not supported.' } }
     $null=ConvertTo-CoordinationScope $Check.workingDirectory
+    if ($Check.PSObject.Properties['paths']) {
+        Assert-CoordinationTextList $Check.paths 'QA check paths'
+        $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+        foreach ($path in $Check.paths) {
+            $scope=ConvertTo-CoordinationScope $path
+            if (-not $seen.Add($scope)) { throw "QA check paths contains a duplicate scope: $scope" }
+        }
+    }
+}
+
+function Get-CoordinationQaBase {
+    param($Task)
+    if ($Task.PSObject.Properties['baseRevision'] -and $Task.baseRevision -is [string] -and $Task.baseRevision -cmatch '^(?:[0-9a-f]{40}|[0-9a-f]{64})$') {
+        return $Task.baseRevision
+    }
+    return $null
+}
+
+function Get-CoordinationQaChangedPaths {
+    param($Context, [string]$BaseRevision)
+    $ancestry=Invoke-CoordinationGit $Context.root @('merge-base','--is-ancestor',$BaseRevision,'HEAD') -AllowFailure
+    if ($ancestry.exitCode -ne 0 -or $ancestry.timedOut) { throw 'Task base is unavailable or not an ancestor of HEAD.' }
+    $gitDiff=@('--no-optional-locks','diff','--no-ext-diff','--no-textconv','--name-only','--no-renames','-z')
+    $conflicts=Invoke-CoordinationGit $Context.root ($gitDiff + @('--diff-filter=U','--'))
+    if ($conflicts) { throw 'The worktree has unresolved conflicts.' }
+    # Include committed, staged, working tree and untracked paths, even if a later
+    # layer reverses an earlier layer. Disabling rename detection retains both names.
+    $changes=@(
+        Invoke-CoordinationGit $Context.root ($gitDiff + @($BaseRevision,'HEAD','--'))
+        Invoke-CoordinationGit $Context.root ($gitDiff + @('--cached',$BaseRevision,'--'))
+        Invoke-CoordinationGit $Context.root ($gitDiff + @($BaseRevision,'--'))
+        Invoke-CoordinationGit $Context.root @('ls-files','--others','--exclude-standard','-z')
+    )
+    $names=@($changes | ForEach-Object { $_ -split [char]0 } | Where-Object { $_ -and $_ -notmatch '^\.agent-coordination/' } | Sort-Object -Unique)
+    if ($names.Count -gt 256) { throw 'Changed paths exceed the QA selection bound.' }
+    foreach ($name in $names) {
+        if ($name.Length -gt 4096 -or (ConvertTo-CoordinationScope $name) -cne $name) { throw 'A changed path cannot be represented safely by QA scopes.' }
+    }
+    return $names
+}
+
+function Get-CoordinationMatchedQaChecks {
+    param([array]$Checks, [string[]]$ChangedPaths)
+    $known=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $selected=@(
+        foreach ($check in $Checks) {
+            if (-not $check.PSObject.Properties['paths']) { $check.name; continue }
+            $scopes=@($check.paths | ForEach-Object { ConvertTo-CoordinationScope $_ })
+            $applies=$false
+            foreach ($path in $ChangedPaths) {
+                foreach ($scope in $scopes) {
+                    if (Test-CoordinationScopeOverlap $path $scope) {
+                        $null=$known.Add($path)
+                        $applies=$true
+                        break
+                    }
+                }
+            }
+            if ($applies) { $check.name }
+        }
+    )
+    [pscustomobject]@{ selected=@($selected); unmapped=@($ChangedPaths | Where-Object { -not $known.Contains($_) }) }
+}
+
+function Get-CoordinationQaSelection {
+    param($Task, $Context)
+    $checks=@($Task.plan.checks)
+    $selection=[pscustomobject]@{
+        mode='full'; reason=''; baseRevision=(Get-CoordinationQaBase $Task)
+        changedPaths=@(); selected=@($checks | ForEach-Object name); skipped=@()
+    }
+    if (-not $checks.Count) { $selection.mode='manual'; $selection.reason='no-executable-checks'; return $selection }
+    if ($Task.risk -eq 'high') { $selection.reason='high-risk'; return $selection }
+    $scopedCount=@($checks | Where-Object { $_.PSObject.Properties['paths'] }).Count
+    if (-not $scopedCount) { $selection.reason='no-scoped-check'; return $selection }
+    if ($scopedCount -eq $checks.Count) { $selection.reason='no-unscoped-check'; return $selection }
+    if (-not $Context.isGit -or -not $selection.baseRevision) { $selection.reason='missing-base'; return $selection }
+    try { $selection.changedPaths=@(Get-CoordinationQaChangedPaths $Context $selection.baseRevision) }
+    catch { $selection.reason='uncertain-diff'; return $selection }
+    if (-not $selection.changedPaths.Count) { $selection.reason='no-changes'; return $selection }
+    $matched=Get-CoordinationMatchedQaChecks $checks $selection.changedPaths
+    if ($matched.unmapped.Count) { $selection.reason='unmapped-changes'; return $selection }
+    if ($matched.selected.Count -eq $checks.Count) { $selection.reason='all-checks-match'; return $selection }
+    $selection.mode='targeted'
+    $selection.reason='mapped-changes'
+    $selection.selected=@($matched.selected)
+    $selection.skipped=@($checks | Where-Object { $_.name -cnotin $selection.selected } | ForEach-Object name)
+    return $selection
+}
+
+function Test-CoordinationSequenceEqual {
+    param([array]$First, [array]$Second)
+    if ($First.Count -ne $Second.Count) { return $false }
+    for ($index=0; $index -lt $First.Count; $index++) {
+        if ($First[$index] -cne $Second[$index]) { return $false }
+    }
+    return $true
+}
+
+function Assert-CoordinationQaSelection {
+    param($Task, $Selection)
+    Assert-CoordinationFields $Selection @('mode','reason','baseRevision','changedPaths','selected','skipped') @() 'QA selection'
+    $checks=@($Task.plan.checks)
+    $names=@($checks | ForEach-Object name)
+    foreach ($field in @('selected','skipped','changedPaths')) {
+        if ($Selection.$field -isnot [array]) { throw "QA selection $field must be an array." }
+        foreach ($value in $Selection.$field) { Assert-CoordinationText $value "QA selection $field" }
+    }
+    if ($Selection.mode -cnotin @('manual','full','targeted') -or $Selection.baseRevision -cne (Get-CoordinationQaBase $Task)) { throw 'Invalid QA selection mode or task base.' }
+    Assert-CoordinationText $Selection.reason 'QA selection reason'
+    if ($Selection.changedPaths.Count -gt 256 -or ($Selection.mode -eq 'manual') -ne (-not $checks.Count)) { throw 'QA selection is inconsistent with the plan.' }
+    if ($Selection.mode -eq 'targeted') {
+        $mandatory=@($checks | Where-Object { -not $_.PSObject.Properties['paths'] })
+        if ($Task.risk -eq 'high' -or -not $Selection.baseRevision -or -not $Selection.changedPaths.Count -or -not $mandatory.Count -or -not $Selection.skipped.Count) { throw 'Targeted QA requires low/medium risk, mapped paths, a Git base and mandatory checks.' }
+        foreach ($path in $Selection.changedPaths) {
+            if ((ConvertTo-CoordinationScope $path) -cne $path) { throw 'QA selection contains an invalid changed path.' }
+        }
+        $match=Get-CoordinationMatchedQaChecks $checks $Selection.changedPaths
+        $skipped=@($names | Where-Object { $_ -cnotin $match.selected })
+        if ($match.unmapped.Count -or -not (Test-CoordinationSequenceEqual $Selection.selected $match.selected) -or -not (Test-CoordinationSequenceEqual $Selection.skipped $skipped)) { throw 'Targeted QA selection does not match the configured path scopes.' }
+    } elseif (-not (Test-CoordinationSequenceEqual $Selection.selected $names) -or $Selection.skipped.Count) {
+        throw 'Full or manual QA cannot omit planned checks.'
+    }
+}
+
+function Assert-CoordinationCurrentQaSelection {
+    param($Task, $Context, $Selection)
+    if ($Selection.mode -ne 'targeted') { return }
+    $current=Get-CoordinationQaSelection $Task $Context
+    if ($current.mode -ne 'targeted' -or -not (Test-CoordinationSequenceEqual $current.selected $Selection.selected) -or
+        -not (Test-CoordinationSequenceEqual $current.changedPaths $Selection.changedPaths)) {
+        throw 'QA selection is stale: current changed paths no longer match the executed checks. Rerun QA.'
+    }
 }
 
 function Test-CoordinationIndependentReviewRequired {
@@ -501,6 +639,20 @@ function Clear-CoordinationGates {
 function New-CoordinationLease {
     param([string]$Actor, [string]$Phase, [string]$Id)
     [pscustomobject]@{ id=$Id; actor=$Actor; phase=$Phase; pid=$PID; processStartedAt=(Get-Process -Id $PID).StartTime.ToUniversalTime().ToString('o'); startedAt=[DateTime]::UtcNow.ToString('o') }
+}
+
+function Get-CoordinationLeaseState {
+    param($Lease)
+    if (-not $Lease) { return 'none' }
+    try {
+        if ($Lease.pid -isnot [int] -and $Lease.pid -isnot [long] -or $Lease.pid -le 0) { return 'unknown' }
+        $recordedStart=if ($Lease.processStartedAt -is [DateTime]) { $Lease.processStartedAt }
+        else { [DateTime]::Parse($Lease.processStartedAt,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind) }
+        $process=Get-Process -Id $Lease.pid -ErrorAction SilentlyContinue
+        if (-not $process) { return 'stale' }
+        if ($process.StartTime.ToUniversalTime() -eq $recordedStart.ToUniversalTime()) { return 'active' }
+        return 'stale'
+    } catch { return 'unknown' }
 }
 
 function Get-CoordinationFreshness {

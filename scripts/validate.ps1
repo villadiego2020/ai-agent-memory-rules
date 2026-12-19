@@ -460,27 +460,59 @@ if ($Installed) {
         Add-ValidationFailure -Message "Installation manifest not found: $manifestPath"
     } else {
         try {
-            $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-            $skillsHome = if ($Platform -eq 'Codex') { Get-CodexSkillsHome -OverridePath $CodexSkillsHome } else { Join-Path $configurationHome 'skills' }
-            foreach ($expectedSkill in @(Get-SharedSkillManagedFiles -RepositoryRoot $resolvedRepositoryRoot -ConfigurationHome $configurationHome -SkillsHome $skillsHome)) {
-                if ($expectedSkill.Target -notin @($manifest.managedFiles.target)) {
-                    Add-ValidationFailure -Message "Installed skill is not managed: $($expectedSkill.Target)"
-                }
+            Assert-MemoryPathIsNotReparsePoint -Path $manifestPath -Purpose 'Installation manifest'
+            Assert-ManagedParentPathsSafe -Path $manifestPath
+            $manifest = [System.IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
+            if ($manifest.tool -ne 'ai-agent-memory-rules' -or $manifest.platform -ne $Platform -or
+                $manifest.mode -notin @('Link', 'Copy') -or $manifest.managedFiles -isnot [array]) {
+                throw "Expected a $Platform installation manifest with a supported mode and managed file list."
             }
-            foreach ($managedFile in @($manifest.managedFiles)) {
-                if (-not (Test-Path -LiteralPath $managedFile.target -PathType Leaf)) {
-                    Add-ValidationFailure -Message "Installed managed file is missing: $($managedFile.target)"
+
+            $pathComparer = if ([Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
+                [System.StringComparer]::OrdinalIgnoreCase
+            } else {
+                [System.StringComparer]::Ordinal
+            }
+            $recordsByTarget = [System.Collections.Generic.Dictionary[string, object]]::new($pathComparer)
+            foreach ($record in $manifest.managedFiles) {
+                if ($record.target -isnot [string] -or -not [System.IO.Path]::IsPathRooted($record.target)) {
+                    throw 'Expected an absolute managed target path.'
+                }
+                $target = Get-MemoryCanonicalPath -Path $record.target
+                if ($recordsByTarget.ContainsKey($target)) {
+                    throw "Duplicate managed target: $target"
+                }
+                $recordsByTarget.Add($target, $record)
+            }
+
+            $expectedFiles = Get-MemoryRulesManagedFiles -SelectedPlatform $Platform -RepositoryRoot $resolvedRepositoryRoot -ConfigurationHome $configurationHome -CodexSkillsHome $CodexSkillsHome
+            foreach ($expectedFile in $expectedFiles) {
+                $target = Get-MemoryCanonicalPath -Path $expectedFile.Target
+                if (-not $recordsByTarget.ContainsKey($target)) {
+                    Add-ValidationFailure -Message "Expected installed file is not managed: $target"
                     continue
                 }
-
-                $managedFileIsCurrent = if ($manifest.mode -eq 'Link') {
-                    Test-SymbolicLinkTargetsPath -LinkPath $managedFile.target -ExpectedTarget $managedFile.source
-                } else {
-                    (Get-FileSha256 -Path $managedFile.target) -eq [string]$managedFile.installedHash
+                $record = $recordsByTarget[$target]
+                $null = $recordsByTarget.Remove($target)
+                Assert-ManagedParentPathsSafe -Path $target
+                if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+                    Add-ValidationFailure -Message "Installed managed file is missing: $target"
+                    continue
                 }
-                if (-not $managedFileIsCurrent) {
-                    Add-ValidationFailure -Message "Installed managed file changed or points to the wrong source: $($managedFile.target)"
+                if ($manifest.mode -eq 'Link' -and (Get-ManagedFileOverlayPath -ManagedFile $expectedFile)) {
+                    Add-ValidationFailure -Message "Link mode cannot include the local rules overlay: $($expectedFile.Overlay)"
                 }
+                if (-not (Test-ManagedFileCurrent -ManagedFile $expectedFile -InstallMode $manifest.mode)) {
+                    Add-ValidationFailure -Message "Installed managed file does not match the current repository or local overlay: $target"
+                    continue
+                }
+                # Link mode follows the current source automatically, so its historical hash can differ.
+                if ($manifest.mode -eq 'Copy' -and (Get-FileSha256 -Path $target) -ne [string]$record.installedHash) {
+                    Add-ValidationFailure -Message "Installed managed file does not match its manifest hash: $target"
+                }
+            }
+            foreach ($unexpectedTarget in $recordsByTarget.Keys) {
+                Add-ValidationFailure -Message "Manifest contains a target outside the current managed file list: $unexpectedTarget"
             }
 
             if ($Platform -eq 'Codex') {

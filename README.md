@@ -1,18 +1,18 @@
 # AI Agent Memory Rules
 
-ชุดกติกา โปรไฟล์เอเจนต์ และสกิลสำหรับ Codex และ Claude Code บน Windows ติดตั้งใน configuration ของผู้ใช้ครั้งเดียว แล้วใช้ข้ามโปรเจกต์ได้ แต่ละโปรเจกต์เลือกใช้ Memory และบอร์ดส่งต่องานได้ตามความจำเป็น
+Shared rules, agent profiles, and PowerShell tools for **Codex and Claude Code on Windows**. Install once per user. Each project can opt into a shared task board, project-local Memory, or both.
 
-| สิ่งที่มีใน repo | ใช้เมื่อ |
+| Component | When to use it |
 | --- | --- |
-| กติกาและโปรไฟล์เอเจนต์ | เลือกผู้ลงมือและวิธีตรวจตามความเสี่ยง มี 13 บทบาทร่วม และอีก 2 บทบาทเฉพาะ Codex สำหรับภาพ raster และ Computer Use [ดูบทบาทและค่าโมเดล](agents/README.md) |
-| `agent-coordination` | วางแผน ส่งต่องาน และเก็บหลักฐาน review กับ QA ระหว่าง Claude และ Codex [ดู workflow](coordination/README.md) |
-| `game-workflow` | ทำงาน Unity ด้าน gameplay, architecture, UI, networking และ verification [ดูสกิลและคู่มือย่อย](skills/game-workflow/SKILL.md) |
-| Project Memory | เก็บข้อเท็จจริงและสถานะงานของแต่ละโปรเจกต์ [ดูวิธีเริ่มใช้](#project-memory) |
-| สกิลใน checkout | เลือกวิธีตรวจจาก Git diff สร้างไดอะแกรม หรือรีวิว UI [ดูสกิลใน repository](#repository-skills) |
+| [Rules and agent profiles](agents/README.md) | Choose who does the work and how to verify it. There are 13 shared roles and two Codex-specific roles for raster images and Computer Use. |
+| [Agent coordination](#how-claude-and-codex-work-together) | Plan work, transfer ownership, review changes, and run QA across runtimes. |
+| [Game workflow](skills/game-workflow/SKILL.md) | Work on Unity gameplay, architecture, UI, networking, and verification. |
+| [Project Memory](#project-memory) | Keep verified decisions and task history with the project. |
+| [Repository skills](#repository-skills) | Select checks from a Git diff, diagram a workflow, or review a UI. |
 
-## ติดตั้งบน Windows
+## Install on Windows
 
-รันจาก root ของ repo ด้วย Windows PowerShell 5.1 หรือ PowerShell 7 ตัวอย่างนี้ใช้ `powershell.exe` และแทนด้วย `pwsh` ได้ เลือก `-Platform Codex` หรือ `-Platform Claude` หากใช้เพียง runtime เดียว
+From the repository root, use Windows PowerShell 5.1 (`powershell.exe`) or PowerShell 7 (`pwsh`). Preview the changes with `-WhatIf` before installing. For one runtime, replace `Both` with `Codex` or `Claude`.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1
@@ -20,93 +20,203 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -P
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1 -Platform Both -Mode Copy
 ```
 
-| ไฟล์ที่ติดตั้ง | Codex | Claude Code |
+| Installed component | Codex | Claude Code |
 | --- | --- | --- |
-| กติกา | `<CodexHome>/AGENTS.md` จาก [codex/AGENTS.md](codex/AGENTS.md) | `<ClaudeHome>/CLAUDE.md` จาก [RULES.md](RULES.md) |
-| โปรไฟล์ | `<CodexHome>/agents/*.toml` | `<ClaudeHome>/agents/*.md` |
-| สกิลร่วม | `<userprofile>/.agents/skills/{game-workflow,agent-coordination}/` | `<ClaudeHome>/skills/{game-workflow,agent-coordination}/` |
-| โหลด Memory | hooks `SessionStart` และ `SubagentStart` | อ่านตามกติกาใน `CLAUDE.md` |
+| Rules | `<CodexHome>/AGENTS.md` from [codex/AGENTS.md](codex/AGENTS.md) | `<ClaudeHome>/CLAUDE.md` from [RULES.md](RULES.md) |
+| Profiles | `<CodexHome>/agents/*.toml` | `<ClaudeHome>/agents/*.md` |
+| Shared skills | `<userprofile>/.agents/skills/{game-workflow,agent-coordination}/` | `<ClaudeHome>/skills/{game-workflow,agent-coordination}/` |
+| Memory loading | `SessionStart` and `SubagentStart` hooks | Instructions in `CLAUDE.md` |
 
-ใช้ `-CodexHome` หรือ `-ClaudeHome` เพื่อระบุ configuration root เอง ค่าเริ่มต้นอ่าน `CODEX_HOME` หรือ `CLAUDE_CONFIG_DIR` หากตั้งไว้ และใช้ directory มาตรฐานใต้ user profile ในกรณีอื่น สำหรับ Codex ให้ใช้ `-CodexSkillsHome` หากต้องการเปลี่ยนตำแหน่งสกิล แล้วใช้ค่าเดียวกันตอน validate หรือ uninstall
+Override the configuration roots with `-CodexHome` and `-ClaudeHome`. Otherwise, the installer uses `CODEX_HOME` and `CLAUDE_CONFIG_DIR` when set, then falls back to the standard user directories. If you override `-CodexSkillsHome`, use the same path for validation and removal.
 
-โหมด `Copy` เก็บสำเนาไว้ใน configuration หากต้องการอัปเดต ให้ตรวจ diff แล้วรันคำสั่งติดตั้งด้วย `-Force` โหมด `Link` ชี้มาที่ source และอาจต้องเปิด Windows Developer Mode เมื่อไฟล์ปลายทางขัดแย้ง installer จะหยุดก่อนแทนที่ ส่วน `-Force` จะสำรองไฟล์พร้อม manifest ไว้ใต้ `<configuration home>/.ai-agent-memory-rules/backups/` ตัวติดตั้งรวม Codex hooks และเก็บ custom profiles, hooks และ skill files ที่อยู่นอกขอบเขตของแพ็กเกจไว้
+- **Copy** keeps a snapshot in each configuration directory. To update, inspect the diff and rerun the installation with `-Force`.
+- **Link** points managed files at this checkout. Keep the checkout available. Run the [Link Mode test](#link-mode) to verify symbolic link support in isolated homes.
+- **Conflicts** stop installation. With `-Force`, the installer backs up affected files and the manifest under `<configuration home>/.ai-agent-memory-rules/backups/`. It merges Codex hooks and preserves unrelated custom profiles, hooks, and skill files.
 
-กติกา Codex เฉพาะเครื่อง เช่น path ของเครื่องหรือ workflow ของโปรเจกต์ส่วนตัว ให้เขียนใน `<CodexHome>/AGENTS.local.md` แทนการแก้ `AGENTS.md` ที่ติดตั้งไว้ โหมด `Copy` จะต่อไฟล์นี้ท้ายกติการ่วมพร้อมหมายเหตุกำกับ และ manifest บันทึก hash ของผลรวม เมื่อแก้ไฟล์ overlay ให้รันติดตั้งใหม่ด้วย `-Force` ไฟล์ overlay เป็นของผู้ใช้ จึงไม่ถูกลบตอนถอนการติดตั้ง โหมด `Link` จะหยุดเมื่อพบไฟล์นี้ ส่วน Claude ใช้ `<ClaudeHome>/rules/*.md` ได้โดยตรง
+Put machine-specific Codex rules in `<CodexHome>/AGENTS.local.md`. Copy mode appends them to the shared rules and records a hash of the combined file. Reinstall with `-Force` after editing the overlay. Link mode stops if the overlay exists. Uninstall preserves it. Claude reads local rules from `<ClaudeHome>/rules/*.md`.
 
-หลังติดตั้ง ให้เปิด session ใหม่เพื่อโหลดกติกาและโปรไฟล์ล่าสุด ตรวจ Codex hooks ผ่าน `/hooks` หาก runtime ขอให้ยืนยันความเชื่อถือ
+Start a new session to load updated rules and profiles. Review Codex hooks with `/hooks` if prompted to trust them.
 
-ถ้าโปรเจกต์กำหนด scratch root ไว้ กติกา Codex ให้เก็บงานชั่วคราวและหลักฐานตรวจในโฟลเดอร์ย่อยของงานนั้น ส่วนผล build จาก Unity MCP Managed Player ใช้ storage root ของระบบ Managed Player [ดูนโยบายพื้นที่ชั่วคราว](codex/AGENTS.md#local-scratch-storage)
+If a project defines a [scratch root](codex/AGENTS.md#local-scratch-storage), use a task-specific subdirectory for temporary work and evidence. Unity MCP Managed Player builds use their own managed storage.
 
-### ตรวจและถอนการติดตั้ง
+### Validate an installation
+
+The validator compares installed files with the manifest and checkout. It also checks the composed Codex rules in Copy mode. If a copy is stale, review the diff, reinstall with `-Platform Both -Mode Copy -Force`, and repeat both checks.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -Installed -Platform Codex
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -Installed -Platform Claude
+```
+
+### Uninstall
+
+Preview the removal first. Run the second command only when you want to uninstall.
+
+```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 -Platform Both -WhatIf
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1 -Platform Both
 ```
 
-คำสั่งถอนจัดการเฉพาะไฟล์ที่ installer เป็นเจ้าของตาม manifest และ allowlist หากไฟล์ถูกแก้หลังติดตั้ง คำสั่งจะหยุด ใช้ `-Force` เมื่อต้องการสำรองแล้วถอน Project Memory และไฟล์ที่เพิ่มเองในโฟลเดอร์สกิลยังเก็บอยู่
+Uninstall only removes managed files covered by the manifest and allowlist. It stops on modified files unless you use `-Force` to back them up first. Project Memory and user-added skill files remain in place.
 
-## เลือก workflow ตามงาน
+## Choose a workflow
 
-- งานอ่าน วิเคราะห์ หรือแก้เฉพาะจุดที่ย้อนกลับได้ ให้เอเจนต์หลักทำตรงและตรวจเฉพาะส่วนที่เปลี่ยน
-- งานเสี่ยงต่อพฤติกรรม เช่น save compatibility, network, security หรือ UI สำคัญ ใช้ lead ตาม stack และผู้ตรวจอิสระ งานใหญ่ข้ามระบบให้ planner ระบุ dependency และ ownership ก่อนเริ่ม
-- งานบั๊กเริ่มจากอาการที่คาดหวัง อาการจริง และหลักฐานยืนยันสาเหตุ งาน feature ความเสี่ยงกลางหรือสูงระบุ requirements, non-goals และวิธีตรวจแต่ละเงื่อนไขรับงาน [ดู readiness contract](skills/agent-coordination/references/readiness.md)
-- งาน 3D ที่ส่งต่อกันเป็นลำดับ ให้ผู้ใช้ตรวจผลงานแต่ละขั้นก่อนเริ่มขั้นถัดไป
+- Keep read-only questions and small reversible changes direct. Check the affected behavior.
+- For save compatibility, networking, security, or critical UI changes, assign a stack lead and an independent tester. For large cross-system changes, have a planner identify dependencies and ownership first.
+- For bugs, record expected and observed behavior and confirm the cause. For medium- and high-risk features, define requirements, non-goals, and a check for each acceptance criterion. See the [readiness contracts](skills/agent-coordination/references/readiness.md).
+- For a staged 3D pipeline, show each stage to the user and wait for approval before continuing.
 
-นโยบายโมเดลเลือกตามขั้นตอนที่กำลังทำ เช่น Codex ใช้ GPT-6.2 Sol/medium สำหรับเขียนโค้ดทั่วไป, GPT-6.3 Astra/high สำหรับ Review, Network และงานเสี่ยงสูง, GPT-6.3 Astra/medium สำหรับสร้างภาพ raster และ GPT-6.1 Terra/medium สำหรับ Computer Use ค่าในโปรไฟล์ Codex มีลำดับเหนือค่า spawn และ global defaults การ dispatch ผ่าน CLI เลือก workload ด้วย `-Workload` และความสามารถของเครื่องมือขึ้นกับ runtime ที่เรียก [ดู model policy](skills/agent-coordination/model-policy.json)
+The [model policy](skills/agent-coordination/model-policy.json) routes each step by role and risk. Codex defaults include GPT-6.2 Sol/medium for ordinary implementation, GPT-6.3 Astra/high for review and high-risk work, GPT-6.3 Astra/medium for raster generation, and GPT-6.1 Terra/medium for Computer Use. Codex profile settings take precedence over spawn arguments and global defaults. Use `-Workload code`, `image`, or `computer` for explicit Codex implementation routing. Tool availability depends on the runtime.
 
-### ส่งต่องานระหว่าง Claude และ Codex
+## How Claude and Codex work together
 
-บอร์ด `.agent-coordination/` อยู่ใน Git checkout หลักและใช้ร่วมกันได้จาก linked worktrees บันทึกขอบเขตไฟล์และ checks ในแผน ส่งต่องานด้วยหลักฐาน แล้วให้ผู้ตรวจอิสระตรวจ source ก่อนรัน QA และปิดงาน Review และ QA ผูกกับ source snapshot, แผนงาน และ environment descriptor ที่ระบุไว้ หาก validation ล้มเหลวสองรอบติดในงานที่เข้า gate ให้กลับไปหาหลักฐานใหม่และปรับแผน [ดูวิธีใช้บอร์ด](coordination/README.md)
+The default coordinator is one Claude session per project. It talks to the user, maintains the plan and Memory, dispatches work, and checks the results. The two runtimes exchange task records and artifact paths through `.agent-coordination/` in the primary Git checkout. Linked worktrees share that board. Each session can resume from the recorded evidence without access to the other session's chat.
 
-`orchestrate.ps1` แสดง prompt ให้ตรวจเป็นค่าเริ่มต้น ส่วน `-Execute` เรียก CLI ทีละ phase ภายใต้ timeout และสิทธิ์ของ runtime การอนุมัติ ปิดงาน หรือเผยแพร่เป็นการดำเนินการแยกตามสิทธิ์ที่ได้รับ [ดูตัวอย่างคำสั่ง](skills/agent-coordination/references/commands.md)
+```mermaid
+flowchart TD
+    A[User goal] --> B{Needs coordination?}
+    B -->|No| C[Direct work and focused checks]
+    B -->|Yes| D[Coordinator records plan, owner and checks]
+    D --> E{Implementation owner}
+    E -->|Codex| F[Codex edits owned files]
+    E -->|Claude| G[Claude edits owned files]
+    F --> H[Claude reviews source and evidence]
+    G --> I[Codex reviews source and evidence]
+    H --> J{Review passed?}
+    I --> J
+    J -->|No| K[Inspect evidence and revise]
+    K --> E
+    J -->|Yes| L[Coordinator runs planned QA]
+    L --> M{Checks pass on current snapshot?}
+    M -->|No| K
+    M -->|Yes| N[Complete task and record verified findings]
+```
 
-### งาน Unity
+The diagram shows a two-runtime task with independent review. Each transition requires an explicit action. The workflow never starts an automatic retry loop, commits changes, or publishes a branch on its own.
 
-- **Gameplay และ playtest ใน Codex** ใช้ owned Managed Player ผ่าน `AIUnityMCPServer` โดยเลือก session ส่วนตัว รอ build แล้วจึงเปิด Player ส่วน Shared Main Editor Play Mode ต้องได้เจตนาจากผู้ใช้อย่างชัดเจน [ดูกติกา Codex](codex/AGENTS.md#unity-gameplay-orchestration)
-- **Unity Test Framework** ระบุ EditMode และ PlayMode พร้อมชื่อ test หรือ suite ที่เกี่ยวข้อง ให้ผู้ใช้เลือกว่าจะให้ AI รันหรือรันเองใน Test Runner เมื่อยังไม่มีสิทธิ์ที่ครอบคลุม ตรวจว่ารายการที่เลือกตรงกับแผนก่อนรัน และตรวจผลราย test เมื่อจบ [ดูคู่มือทดสอบ Unity](skills/game-workflow/references/testing.md)
+| Stage | Who acts | What the next person or agent receives |
+| --- | --- | --- |
+| 1. Scope and plan | Claude normally handles planning, design, and UX analysis. | Initialize the board once with `init`. Record the goal, acceptance criteria, risk, owner, and owned files with `new`. Attach evidence, readiness details where required, and checks with `plan`. |
+| 2. Implement | Codex normally handles code, images, Computer Use, and managed gameplay. Claude can own implementation instead. | The owner may read necessary worktree evidence and edit only assigned files. Parallel writers use separate worktrees with disjoint ownership. The worker reports changes, evidence, and limitations. |
+| 3. Transfer if blocked | The current owner records `handoff`. The recipient reads the task and runs `claim`. | Include artifact paths, rejected hypotheses, completed checks, and the next question. Changing owners invalidates prior review and QA. A new task already has an owner. |
+| 4. Review | The other runtime inspects the actual diff and evidence in read-only mode. | Review leaves ownership in place. A failed verdict blocks QA and completion. Resolve findings and review the revised source. If both runtimes edited the work, use an eligible independent reviewer. |
+| 5. Verify and close | The coordinator runs `qa` and then `complete` against the verified snapshot. | Check the source, plan, and declared environment for changes. Refresh stale evidence. After two consecutive gated validation failures, investigate and replan before patching. Record durable findings in project Memory when appropriate. |
+
+**Example.** For a save-loading bug, Claude records a failing old-save fixture, the expected result, and the checks. Codex edits the loader. Claude examines the diff against the fixture. The coordinator runs the required compatibility checks before closing. In the reverse direction, a Claude-owned change receives a Codex review. Only a permission block limited to planned checks can use the `pending-qa` path. Missing inputs or tools still require resolution.
+
+### Dispatch and recovery
+
+`orchestrate.ps1` previews the prompt by default. `-Preflight` checks the CLI, sign-in, and required tools. `-Execute` runs one phase with a timeout and the runtime's permissions. A successful preflight cannot establish provider entitlement or guarantee that a shell will start.
+
+Use `coordination.ps1 resume -Id T-000001 -Json` to inspect evidence and next steps. Use `coordination.ps1 reconcile -Json` to compare the board, Memory, and project files. Both are read-only. See the [board guide](coordination/README.md) and [command reference](skills/agent-coordination/references/commands.md).
+
+### Efficiency and evidence
+
+| Mechanism | What to measure |
+| --- | --- |
+| Direct handling for small changes and one worker per phase | Dispatch count and elapsed time. Independent review adds a provider call, so reserve it for work that warrants it. |
+| Role-specific prompt budgets and concise handoffs | Inspect preview omissions and reported input tokens. Adjust `-ContextBudgetChars` if a critical detail would be omitted. Character limits and token counts are different measures. |
+| Path-scoped supplemental checks | Compare selected checks with planned checks. Keep core checks unscoped so they always run. Use broader coverage when dependencies are uncertain. |
+| Snapshot-bound review and QA | Track stale evidence, failed reviews, repeated dispatches, and implementation after a failed review separately. |
+
+**Live verification on Windows, 19 December 2026.** Each host ran two isolated tasks. Each implementer read a random value from a file and wrote the expected result to its owned file. The peer reviewed it independently. QA checked the exact value, the untouched peer file, and the diff.
+
+| Coordinator host | Codex implements, Claude reviews | Claude implements, Codex reviews | QA checks run / planned |
+| --- | --- | --- | --- |
+| Windows PowerShell 5.1 | Passed after a timed-out edit was inspected and resumed | Passed | 4 / 6 |
+| PowerShell 7 | Passed | Passed after clarifying read access for review | 4 / 6 |
+
+All four tasks reached `complete`. The board recorded ten provider dispatches across eight implementation and review phases, including the timeout and one `needs-input` result. QA ran the core diff check and the relevant file check on every task, omitting four unrelated checks. These small fixtures demonstrate routing and recovery. They do not establish a speedup or cost saving against a single-agent baseline. Codex cost data was unavailable in this run.
+
+Run these commands from a project with a board, using the checkout path and task ID for your project.
+
+```powershell
+$ToolRoot = 'C:\path\to\ai-agent-memory-rules'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" insights -ProjectPath . -Id T-000001 -Json
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" insights -ProjectPath . -Json
+```
+
+Read [dispatch metrics](skills/agent-coordination/references/commands.md#context-budgets-and-measured-outcomes) alongside the underlying receipts. Compare similar tasks and include failed attempts. Missing provider usage or cost stays unknown. Suggestions require human review and never change policy automatically.
+
+### When a nested Codex CLI cannot start its shell
+
+If Codex Desktop reports `app runtime provisioning service is unavailable`, inspect the task and worktree for partial changes before retrying. A matching failed command event invalidates the run even if the CLI exits with code 0.
+
+From a project with a planned task, set `$ToolRoot` to this repository's physical checkout. Substitute the actual task ID and owner.
+
+```powershell
+$ToolRoot = 'C:\path\to\ai-agent-memory-rules'
+pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" resume -ProjectPath . -Id T-000001 -Json
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id T-000001 -Phase implement -Preflight -RequiredTool git -Json
+```
+
+Once `ready` is `true` and you have confirmed that no previous worker is still running, launch the phase in a standard-user Windows Terminal window.
+
+```powershell
+pwsh -NoProfile -File "$ToolRoot/scripts/orchestrate.ps1" -ProjectPath . -Id T-000001 -Phase implement -Actor codex:lead -Execute -WindowsTerminal
+```
+
+Use `-WindowsTerminal` only for Codex phases, including [Codex review of Claude work](skills/agent-coordination/references/commands.md#windows-desktop-shell-access). This requires the Windows Terminal execution alias and the Codex Desktop package CLI on PATH. The launcher preserves the phase sandbox and never retries automatically. It rejects elevated sessions, custom CLI paths, and symlinked entry scripts. For Link installations, use the physical checkout wrapper shown above.
+
+### Unity
+
+- **Gameplay and playtesting.** Codex uses an owned private Managed Player through `AIUnityMCPServer`. Wait for the build before starting the Player. Shared Main Editor Play Mode requires explicit user intent. See [gameplay orchestration](codex/AGENTS.md#unity-gameplay-orchestration).
+- **Unity Test Framework.** List EditMode and PlayMode tests separately. Unless the scope is already authorized, ask whether the AI or the user should run the selected tests. Verify the selection and individual results in the [testing guide](skills/game-workflow/references/testing.md).
 
 ## Repository skills
 
-เรียกสกิลเหล่านี้จาก checkout นี้โดยระบุชื่อสกิลกับเอเจนต์ สกิลอยู่ใน `.agents/skills/` ส่วน installer ด้านบนติดตั้งสกิลร่วมจาก `skills/`
+Invoke these skills by name from this checkout. They live under `.agents/skills/`. The installer distributes the shared skills under `skills/`.
 
-| สกิล | ใช้ทำอะไร |
+| Skill | Purpose |
 | --- | --- |
-| [Git Diff Checks](.agents/skills/git-diff-checks/SKILL.md) | อ่าน diff แล้วหาเทสต์และคำสั่งตรวจที่มีอยู่จริง พร้อมบอกว่าควรตรวจอะไรและเพราะอะไร ใช้ `$git-diff-checks` เพื่อขอสรุปโดยไม่รันเทสต์ |
-| [Archify 3.2](.agents/skills/archify/SKILL.md) | สร้างไดอะแกรมและ explainer แบบ standalone HTML เช่น architecture, data flow หรือ workflow |
-| [Impeccable 4.10.0](.agents/skills/impeccable/SKILL.md) | วิจารณ์และปรับ UI รวมถึงตรวจผลที่ render จริงด้าน layout, accessibility และ responsive behavior |
+| [Git Diff Checks](.agents/skills/git-diff-checks/SKILL.md) | Request `$git-diff-checks` to identify relevant existing tests and commands without executing them. |
+| [Archify 3.2](.agents/skills/archify/SKILL.md) | Create standalone HTML diagrams for architecture, data flow, and workflows. |
+| [Impeccable 4.10.0](.agents/skills/impeccable/SKILL.md) | Review rendered interfaces for layout, accessibility, and responsive behavior. |
 
-[ตัวอย่าง handoff-to-QA](.archify/workflow-handoff-qa-pilot/candidate.json) เป็น candidate ของ Archify และมีหลักฐานตรวจหน้า [เดสก์ท็อป](.archify/workflow-handoff-qa-pilot/screenshots/1280x800.png) กับ [มือถือ](.archify/workflow-handoff-qa-pilot/screenshots-after/390x844.png) ใน repo
+The [Archify handoff-to-QA example](.archify/workflow-handoff-qa-pilot/candidate.json) includes [desktop](.archify/workflow-handoff-qa-pilot/screenshots/1280x800.png) and [mobile](.archify/workflow-handoff-qa-pilot/screenshots-after/390x844.png) captures.
 
-ชุดตรวจ repository ตรวจ SHA-256 ของ Impeccable engine สำหรับ Windows x64 ที่รวมมากับ checkout [ดูตัวตรวจ](scripts/validate.ps1)
+[Repository validation](scripts/validate.ps1) checks the SHA-256 hash of the bundled Windows x64 Impeccable engine.
 
 ## Project Memory
 
-Memory เป็นทางเลือกและอยู่ใน `<project-root>/.agent-memory/` เท่านั้น เอเจนต์อ่าน `MEMORY.md`, `user_and_feedback.md`, `project_open_work.md` และ `project_archive.md` ตามลำดับ แล้วเปิดรายละเอียดใน `work/`, `archive/` หรือ `analysis/` ตามงาน เอเจนต์หลักดูแลการเขียน ส่วน subagents อ่านได้อย่างเดียว
+Memory is optional and lives only in `<project-root>/.agent-memory/`. Agents read `MEMORY.md`, `user_and_feedback.md`, `project_open_work.md`, and `project_archive.md` in order, then open relevant files under `work/`, `archive/`, or `analysis/`. Only the coordinator writes Memory. Subagents have read-only access.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\initialize-memory.ps1 -ProjectPath "<path-to-project>"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\validate.ps1 -ProjectPath "<path-to-project>"
 ```
 
-หากย้าย Memory เก่า ให้ตรวจด้วย `.\scripts\migrate-memory.ps1 -LegacyMemoryPath "<source>" -ProjectPath "<project>" -WhatIf` ก่อนรันจริง เก็บเฉพาะข้อมูลที่ยืนยันและเปิดเผยกับโมเดลได้ และใช้ policy ของโปรเจกต์ตัดสินใจว่าจะ version ไฟล์ใด
+Preview a migration with `.\scripts\migrate-memory.ps1 -LegacyMemoryPath "<source>" -ProjectPath "<project>" -WhatIf`. Keep only verified information suitable for model access. Follow project policy when deciding what to version.
 
-## ตรวจ repository
+## Verify the repository
 
-ใช้ชุดตรวจเดียวกับ Windows CI ซึ่งรันบน PowerShell 5.1 และ 7 ชุดตรวจใช้ temporary homes, โปรเจกต์และ CLI จำลอง ครอบคลุม installer, manifest, Memory, profiles และ coordination
+Run the same suite as Windows CI on PowerShell 5.1 and 7. It uses temporary homes, test projects, and simulated CLIs to check installation, manifests, Memory, profiles, and coordination.
 
 ```powershell
 pwsh -NoProfile -File .\scripts\test.ps1
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 ```
 
-[Offline evaluation](docs/offline-evaluation.md) ใช้ตรวจและสรุป evidence manifest ที่เตรียมไว้ พร้อมรายงานผล canary, token usage และแหล่งที่มาของ model attribution
+### Link Mode
 
-## Commit และ license
+Run from the repository root with `TEMP` and `TMP` pointing to writable scratch storage. The regular suite can report `SKIPPED` when symbolic link creation is unavailable. Use `-RequireLink` to make that condition fail the test.
 
-ใช้ข้อกำหนดต่อไปนี้เมื่อได้รับอนุญาตให้ commit ทุก commit ที่ Codex สร้างต้องมี `Co-authored-by` trailer พร้อมชื่อโมเดลจริงที่ตรวจสอบได้ [ดูข้อกำหนด](codex/AGENTS.md#commit-convention)
+```powershell
+pwsh -NoProfile -File .\tests\link-mode.ps1 -RequireLink
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tests\link-mode.ps1 -RequireLink
+```
+
+Both commands use isolated Claude and Codex homes. They verify real links, repeat installation, source updates, rejection of links to the wrong target even with identical contents, and preservation of user files on uninstall. If Windows denies link creation, use an authorized elevated session only for this test. The live installation stays unchanged.
+
+### Offline evaluation
+
+[Offline evaluation](docs/offline-evaluation.md) validates supplied evidence manifests and reports canary outcomes, token usage, and the source of model attribution.
+
+For a [before-and-after comparison](docs/offline-evaluation.md#comparing-two-runs), match the evaluator, fixture, and run IDs. Report changes in coverage separately from changes in outcomes.
+
+## Commits and license
+
+When authorized to commit, Codex includes a `Co-authored-by` trailer for each verified contributing model. See the [commit convention](codex/AGENTS.md#commit-convention).
 
 - Work files and Memory must be separate commits by default.
 - Follow the project's commit message convention when one is defined. Otherwise, write a concise, action-oriented subject that describes the change, without a required type prefix.
@@ -115,4 +225,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\test.ps1
 - Commit Memory to the current project repository and branch.
 - Push follows the current project's normal authorization and policy. Never auto-push merely because Memory changed.
 
-โค้ดของ repo ใช้ [MIT License](LICENSE) ส่วนสกิลที่รวมจากภายนอกมี license และ notices กำกับในโฟลเดอร์ของ [Archify](.agents/skills/archify/NOTICE) และ [Impeccable](.agents/skills/impeccable/NOTICE.md)
+The repository uses the [MIT License](LICENSE). See the bundled notices for [Archify](.agents/skills/archify/NOTICE) and [Impeccable](.agents/skills/impeccable/NOTICE.md).

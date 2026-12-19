@@ -2,11 +2,16 @@
 param(
     [Parameter(Mandatory)][string]$InputPath,
     [string]$OutputPath,
-    [ValidateRange(1,16777216)][int]$MaxBytes = 4194304
+    [ValidateRange(1,16777216)][int]$MaxBytes = 4194304,
+    [string]$BaselinePath
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib/OfflineEvaluation.ps1')
 $report = ConvertTo-OfflineReport -InputPath $InputPath -MaxBytes $MaxBytes
+if ($PSBoundParameters.ContainsKey('BaselinePath')) {
+    $baseline = ConvertTo-OfflineReport -InputPath $BaselinePath -MaxBytes $MaxBytes
+    $report = Compare-OfflineReports -Baseline $baseline -Candidate $report
+}
 $json = (ConvertTo-Json -InputObject $report -Depth 20) + "`n"
 if ($OutputPath) {
     $inputFull = [IO.Path]::GetFullPath($InputPath)

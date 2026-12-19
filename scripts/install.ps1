@@ -18,140 +18,7 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Get-MemoryRulesRepositoryRoot -CallingScriptRoot $PSScriptRoot
 $installationTimestamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 $managedHookMarker = '(ai-agent-memory-rules)'
-$codexLocalRulesFileName = 'AGENTS.local.md'
 $utf8WithoutBom = [System.Text.UTF8Encoding]::new($false)
-
-function Get-ManagedFiles {
-    param(
-        [Parameter(Mandatory)][string]$SelectedPlatform,
-        [Parameter(Mandatory)][string]$ConfigurationHome
-    )
-
-    $files = [System.Collections.Generic.List[object]]::new()
-    if ($SelectedPlatform -eq 'Codex') {
-        $files.Add([pscustomobject]@{
-            Source = Join-Path $repositoryRoot 'codex/AGENTS.md'
-            Target = Join-Path $ConfigurationHome 'AGENTS.md'
-            Overlay = Join-Path $ConfigurationHome $codexLocalRulesFileName
-        })
-
-        Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'codex/agents') -Filter '*.toml' -File |
-            Sort-Object Name |
-            ForEach-Object {
-                $files.Add([pscustomobject]@{
-                    Source = $_.FullName
-                    Target = Join-Path $ConfigurationHome "agents/$($_.Name)"
-                })
-            }
-
-        $files.Add([pscustomobject]@{
-            Source = Join-Path $repositoryRoot 'codex/hooks/load-project-memory.ps1'
-            Target = Join-Path $ConfigurationHome 'hooks/load-project-memory.ps1'
-        })
-    } else {
-        $files.Add([pscustomobject]@{
-            Source = Join-Path $repositoryRoot 'RULES.md'
-            Target = Join-Path $ConfigurationHome 'CLAUDE.md'
-        })
-
-        Get-ChildItem -LiteralPath (Join-Path $repositoryRoot 'agents') -Filter '*.md' -File |
-            Where-Object Name -ne 'README.md' |
-            Sort-Object Name |
-            ForEach-Object {
-                $files.Add([pscustomobject]@{
-                    Source = $_.FullName
-                    Target = Join-Path $ConfigurationHome "agents/$($_.Name)"
-                })
-            }
-    }
-
-    $skillsHome = if ($SelectedPlatform -eq 'Codex') { Get-CodexSkillsHome -OverridePath $CodexSkillsHome } else { Join-Path $ConfigurationHome 'skills' }
-    foreach ($skillFile in @(Get-SharedSkillManagedFiles -RepositoryRoot $repositoryRoot -ConfigurationHome $ConfigurationHome -SkillsHome $skillsHome)) {
-        $files.Add($skillFile)
-    }
-    return $files
-}
-
-function Get-ManagedFileOverlayPath {
-    param([Parameter(Mandatory)]$ManagedFile)
-
-    if (-not $ManagedFile.PSObject.Properties['Overlay']) {
-        return ''
-    }
-    $overlayPath = [string]$ManagedFile.Overlay
-    if (-not (Test-Path -LiteralPath $overlayPath)) {
-        return ''
-    }
-
-    Assert-MemoryPathIsNotReparsePoint -Path $overlayPath -Purpose 'Local rules overlay'
-    if (-not (Test-Path -LiteralPath $overlayPath -PathType Leaf)) {
-        throw "Installation stopped because the local rules overlay is not a file: $overlayPath"
-    }
-    if ((Read-OverlayText -Path $overlayPath).Trim().Length -eq 0) {
-        return ''
-    }
-    return $overlayPath
-}
-
-function Read-OverlayText {
-    param([Parameter(Mandatory)][string]$Path)
-
-    $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
-    $reader = [System.IO.StreamReader]::new($Path, $strictUtf8, $true)
-    try {
-        return $reader.ReadToEnd()
-    } catch [System.Text.DecoderFallbackException] {
-        throw "Installation stopped because the local rules overlay is not valid UTF-8 or UTF-16 text: $Path"
-    } finally {
-        $reader.Dispose()
-    }
-}
-
-function Get-ComposedRulesText {
-    param(
-        [Parameter(Mandatory)][string]$SourcePath,
-        [Parameter(Mandatory)][string]$OverlayPath
-    )
-
-    $sourceText = [System.IO.File]::ReadAllText($SourcePath).TrimEnd()
-    $overlayText = (Read-OverlayText -Path $OverlayPath).Trim()
-    $overlayName = [System.IO.Path]::GetFileName($OverlayPath)
-    return "$sourceText`n`n<!-- Local additions from $overlayName; edit that file and reinstall instead of editing here. -->`n`n$overlayText`n"
-}
-
-function Get-TextSha256 {
-    param([Parameter(Mandatory)][string]$Text)
-
-    $algorithm = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        $hashBytes = $algorithm.ComputeHash($utf8WithoutBom.GetBytes($Text))
-        return ([System.BitConverter]::ToString($hashBytes)).Replace('-', '')
-    } finally {
-        $algorithm.Dispose()
-    }
-}
-
-function Test-ManagedFileCurrent {
-    param(
-        [Parameter(Mandatory)]$ManagedFile,
-        [Parameter(Mandatory)][string]$InstallMode
-    )
-
-    if ($InstallMode -eq 'Link') {
-        return Test-SymbolicLinkTargetsPath -LinkPath $ManagedFile.Target -ExpectedTarget $ManagedFile.Source
-    }
-
-    $overlayPath = Get-ManagedFileOverlayPath -ManagedFile $ManagedFile
-    if ($overlayPath) {
-        if (-not (Test-Path -LiteralPath $ManagedFile.Target -PathType Leaf)) {
-            return $false
-        }
-        $expectedHash = Get-TextSha256 -Text (Get-ComposedRulesText -SourcePath $ManagedFile.Source -OverlayPath $overlayPath)
-        return (Get-FileSha256 -Path $ManagedFile.Target) -eq $expectedHash
-    }
-
-    return Test-FileContentEqual -FirstPath $ManagedFile.Source -SecondPath $ManagedFile.Target
-}
 
 function Assert-OverlaySupportedByMode {
     param([Parameter(Mandatory)][object[]]$ManagedFiles)
@@ -181,7 +48,15 @@ function Assert-LinkModeAvailable {
         [System.IO.File]::WriteAllText($testSource, 'link-test')
         New-Item -ItemType SymbolicLink -Path $testLink -Target $testSource -ErrorAction Stop | Out-Null
     } catch {
-        throw "Link mode is unavailable for '$ConfigurationHome'. Enable Windows Developer Mode or rerun with -Mode Copy. $($_.Exception.Message)"
+        $guidance = 'Rerun with -Mode Copy.'
+        if ([Environment]::OSVersion.Platform -eq [System.PlatformID]::Win32NT) {
+            $guidance = if ($PSVersionTable.PSVersion.Major -le 5) {
+                'Windows PowerShell 5.1 requires elevation to create symbolic links. Use an elevated session if permitted, use PowerShell 7 (pwsh) with Developer Mode enabled, or rerun with -Mode Copy.'
+            } else {
+                'Enable Windows Developer Mode, use an elevated session if permitted, or rerun with -Mode Copy.'
+            }
+        }
+        throw "Link mode is unavailable for '$ConfigurationHome'. $guidance $($_.Exception.Message)"
     } finally {
         if (Test-Path -LiteralPath $testLink) {
             Remove-Item -LiteralPath $testLink -Force
@@ -300,7 +175,7 @@ function Assert-InstallManifestSafe {
     }
 
     try {
-        $existingDocument = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+        $existingDocument = [System.IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
     } catch {
         if ($Force) {
             return
@@ -470,7 +345,7 @@ function Save-InstallManifest {
     if ($existingManifest) {
         $sameDefinition = $false
         try {
-            $existingDocument = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+            $existingDocument = [System.IO.File]::ReadAllText($manifestPath) | ConvertFrom-Json
             $sameDefinition = (
                 $existingDocument.tool -eq 'ai-agent-memory-rules' -and
                 $existingDocument.platform -eq $SelectedPlatform -and
@@ -510,7 +385,7 @@ function Install-Platform {
         [Parameter(Mandatory)][string]$ConfigurationHome
     )
 
-    $managedFiles = @(Get-ManagedFiles -SelectedPlatform $SelectedPlatform -ConfigurationHome $ConfigurationHome)
+    $managedFiles = @(Get-MemoryRulesManagedFiles -SelectedPlatform $SelectedPlatform -RepositoryRoot $repositoryRoot -ConfigurationHome $ConfigurationHome -CodexSkillsHome $CodexSkillsHome)
     Assert-MemoryPathIsNotReparsePoint -Path (Join-Path $ConfigurationHome '.ai-agent-memory-rules/install-manifest.json') -Purpose 'Installation manifest'
     Assert-ManagedParentPathsSafe -Path (Join-Path $ConfigurationHome '.ai-agent-memory-rules/backups/manifest.json')
     Assert-MemoryPathIsNotReparsePoint -Path (Join-Path $ConfigurationHome 'hooks.json') -Purpose 'Hooks configuration'

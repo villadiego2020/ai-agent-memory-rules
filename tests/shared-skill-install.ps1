@@ -2,7 +2,9 @@
 param()
 $ErrorActionPreference = 'Stop'
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) "shared-skill-$([Guid]::NewGuid().ToString('N'))"
+# Exercise BOM-less UTF-8 manifest paths even on legacy Windows code pages.
+$thai = -join [char[]]@(0x0E44,0x0E17,0x0E22)
+$temporaryRoot = Join-Path ([IO.Path]::GetTempPath()) "shared-skill-$thai-$([Guid]::NewGuid().ToString('N'))"
 $runtime = (Get-Process -Id $PID).Path
 $configurationRoot = Join-Path $temporaryRoot 'codex'
 $skillsRoot = Join-Path $temporaryRoot 'discovered-skills'
@@ -30,9 +32,12 @@ try {
     [IO.File]::WriteAllText($customFile, 'custom preserved')
     Invoke-Script 'install' @('-Mode', 'Copy')
     $manifestPath = Join-Path $configurationRoot '.ai-agent-memory-rules/install-manifest.json'
+    $claudeManifest = Join-Path $claudeRoot '.ai-agent-memory-rules/install-manifest.json'
+    $claudeBefore = [IO.File]::ReadAllText($claudeManifest)
     $before = [IO.File]::ReadAllText($manifestPath)
     Invoke-Script 'install' @('-Mode', 'Copy')
     Assert-True ($before -eq [IO.File]::ReadAllText($manifestPath)) 'Idempotent install changed manifest.'
+    Assert-True ($claudeBefore -ceq [IO.File]::ReadAllText($claudeManifest)) 'Idempotent install changed Claude manifest.'
     $manifest = $before | ConvertFrom-Json
     $skillRecords = @($manifest.managedFiles | Where-Object target -like "$skillsRoot*")
     Assert-True ($skillRecords.Count -ge 6) 'Recursive references are missing from manifest.'
@@ -75,7 +80,7 @@ try {
     Invoke-Script 'install' @('-Mode', 'Copy')
     foreach ($config in @($configurationRoot, $claudeRoot)) {
         $legacyPath = Join-Path $config '.ai-agent-memory-rules/install-manifest.json'
-        $legacy = Get-Content -LiteralPath $legacyPath -Raw | ConvertFrom-Json
+        $legacy = [IO.File]::ReadAllText($legacyPath) | ConvertFrom-Json
         $legacy.managedFiles = @($legacy.managedFiles | Where-Object { $_.target -notmatch '[\\/](?:game-workflow|agent-coordination)[\\/]' })
         [IO.File]::WriteAllText($legacyPath, ($legacy | ConvertTo-Json -Depth 20))
     }

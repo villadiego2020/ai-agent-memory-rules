@@ -110,6 +110,54 @@ function Get-OfflineRunClass($Result) {
     return 'pass'
 }
 
+function Compare-OfflineReports {
+    param($Baseline, $Candidate)
+    foreach ($identity in 'evaluator','fixture') {
+        foreach ($part in 'id','version') {
+            if (-not [string]::Equals($Baseline.provenance.$identity.$part, $Candidate.provenance.$identity.$part, [StringComparison]::Ordinal)) {
+                throw "Incomparable $identity $part. Use the same evidence contract for both runs."
+            }
+        }
+    }
+    $before = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($row in $Baseline.runs) { $before.Add($row.runId, $row.classification) }
+    if ($before.Count -ne $Candidate.runs.Count) { throw 'Incomparable runId sets.' }
+    $regressions = [Collections.Generic.List[string]]::new()
+    $improvements = [Collections.Generic.List[string]]::new()
+    $coverageLoss = [Collections.Generic.List[string]]::new()
+    $coverageGain = [Collections.Generic.List[string]]::new()
+    foreach ($row in $Candidate.runs) {
+        if (-not $before.ContainsKey($row.runId)) { throw 'Incomparable runId sets.' }
+        $old = $before[$row.runId]
+        $new = $row.classification
+        if ($old -eq 'pass' -and $new -eq 'fail') { $regressions.Add($row.runId) }
+        if ($old -eq 'fail' -and $new -eq 'pass') { $improvements.Add($row.runId) }
+        $graded = @('pass','fail')
+        if ($old -in $graded -and $new -notin $graded) { $coverageLoss.Add($row.runId) }
+        if ($old -notin $graded -and $new -in $graded) { $coverageGain.Add($row.runId) }
+    }
+    $delta = [ordered]@{}
+    foreach ($field in 'inputTokens','outputTokens','cacheReadTokens','cacheWriteTokens') {
+        $a = $Baseline.usage.totals.$field
+        $b = $Candidate.usage.totals.$field
+        $delta[$field] = if ($a.status -eq 'known' -and $b.status -eq 'known') { $b.total - $a.total } else { $null }
+    }
+    [pscustomobject]@{
+        schemaVersion = 1
+        certificationStatus = if ($Baseline.certificationStatus -eq 'complete' -and $Candidate.certificationStatus -eq 'complete') { 'complete' } else { 'incomplete' }
+        baseline = $Baseline
+        candidate = $Candidate
+        comparison = [pscustomobject]@{
+            passDelta = $Candidate.denominator.classes.pass - $Baseline.denominator.classes.pass
+            regressions = $regressions.ToArray()
+            improvements = $improvements.ToArray()
+            coverageLoss = $coverageLoss.ToArray()
+            coverageGain = $coverageGain.ToArray()
+            usageDelta = $delta
+        }
+    }
+}
+
 function ConvertTo-OfflineReport {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$InputPath, [ValidateRange(1,16777216)][int]$MaxBytes = 4194304)

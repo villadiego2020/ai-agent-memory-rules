@@ -116,7 +116,7 @@ function Get-ValidatedInstallManifest {
     )
 
     try {
-        $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+        $manifest = [System.IO.File]::ReadAllText($ManifestPath) | ConvertFrom-Json
     } catch {
         throw "Cannot safely uninstall because the installation manifest is invalid JSON: $ManifestPath"
     }
