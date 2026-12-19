@@ -1,0 +1,6 @@
+# Bundled third-party skills retain their upstream code and examples.
+.agents/skills/archify/** linguist-vendored
+.agents/skills/impeccable/** linguist-vendored
+
+# Exclude rendered diagrams while counting the project's JavaScript builder.
+.archify/workflow-handoff-qa-pilot/*.html linguist-generated
