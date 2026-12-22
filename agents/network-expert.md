@@ -2,7 +2,7 @@
 name: network-expert
 description: Read-only network advisor for protocols, realtime transport, synchronization, latency, resilience, and transport security.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
-model: opus
+model: claude-opus-5-6
 effort: high
 ---
 
