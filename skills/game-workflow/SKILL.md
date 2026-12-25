@@ -9,6 +9,7 @@ Start from the assigned scope, installed stack, existing conventions, and observ
 
 Select only the reference needed for the current decision; do not preload all references:
 
+- [Managed Player](references/managed-player.md) for gameplay sessions, playtests, isolation and publishing.
 - [Unity runtime](references/unity-runtime.md): ownership, scenes/prefabs, persistence, GUIDs, layout overrides, or a failed speculative fix.
 - [Architecture](references/architecture.md): system boundaries, events, OOP, configuration, saves, or pattern tradeoffs.
 - [UX/UI](references/ux-ui.md): mapping a game UI specification to states and evaluating rendered behavior.

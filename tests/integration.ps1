@@ -10,6 +10,7 @@ $claudeHome = Join-Path $temporaryRoot 'claude-home'
 $projectRoot = Join-Path $temporaryRoot 'Example Project'
 $projectSubdirectory = Join-Path $projectRoot 'src'
 $reparseMemoryLink = ''
+$reparseArchiveLink = ''
 $originalCodexHome = if (Test-Path Env:CODEX_HOME) { [string]$env:CODEX_HOME } else { '' }
 $originalClaudeConfigDir = if (Test-Path Env:CLAUDE_CONFIG_DIR) { [string]$env:CLAUDE_CONFIG_DIR } else { '' }
 
@@ -111,19 +112,33 @@ try {
     Assert-True -Condition ([string]$sessionOutput.hookSpecificOutput.additionalContext -like '*Project Memory truncated*') -Message 'Loader marked truncation.'
     Assert-True -Condition (([System.Text.Encoding]::UTF8.GetByteCount([string]$sessionOutput.hookSpecificOutput.additionalContext)) -le 4096) -Message 'Loader honored the UTF-8 cap.'
 
-    $subagentOutput = Invoke-MemoryLoader -WorkingDirectory $projectRoot -EventName 'SubagentStart'
-    Assert-True -Condition ($subagentOutput.hookSpecificOutput.hookEventName -eq 'SubagentStart') -Message 'SubagentStart shape is correct.'
-
     [System.IO.File]::WriteAllText((Join-Path $memoryDirectory 'MEMORY.md'), 'memory-index-marker')
     [System.IO.File]::WriteAllText((Join-Path $memoryDirectory 'user_and_feedback.md'), 'feedback-index-marker')
     [System.IO.File]::WriteAllText((Join-Path $memoryDirectory 'project_open_work.md'), 'open-work-index-marker')
     [System.IO.File]::WriteAllText((Join-Path $memoryDirectory 'project_archive.md'), 'archive-index-marker')
     [System.IO.File]::WriteAllText((Join-Path $memoryDirectory 'work/private-detail.md'), 'private-detail-must-not-load')
-    $allowlistContext = [string](Invoke-MemoryLoader -WorkingDirectory $projectRoot -EventName 'SessionStart').hookSpecificOutput.additionalContext
-    foreach ($indexMarker in @('memory-index-marker', 'feedback-index-marker', 'open-work-index-marker', 'archive-index-marker')) {
-        Assert-True -Condition ($allowlistContext -like "*$indexMarker*") -Message "Loader included '$indexMarker'."
+    $deferredMarkers = @('open-work-index-marker', 'archive-index-marker', 'private-detail-must-not-load')
+    foreach ($eventName in @('SessionStart', 'SubagentStart')) {
+        $startupOutput = Invoke-MemoryLoader -WorkingDirectory $projectRoot -EventName $eventName
+        Assert-True -Condition ($startupOutput.continue -eq $true -and $startupOutput.hookSpecificOutput.hookEventName -eq $eventName) -Message "$eventName shape is correct."
+        $startupContext = [string]$startupOutput.hookSpecificOutput.additionalContext
+        $memoryMarkerPosition = $startupContext.IndexOf('memory-index-marker')
+        $feedbackMarkerPosition = $startupContext.IndexOf('feedback-index-marker')
+        Assert-True -Condition ($memoryMarkerPosition -ge 0 -and $feedbackMarkerPosition -gt $memoryMarkerPosition) -Message "$eventName preloaded navigation and feedback in order."
+        foreach ($marker in $deferredMarkers) {
+            Assert-True -Condition (-not $startupContext.Contains($marker)) -Message "$eventName deferred '$marker'."
+        }
     }
-    Assert-True -Condition ($allowlistContext -notlike '*private-detail-must-not-load*') -Message 'Loader did not read detail files.'
+
+    [System.IO.File]::Delete($memoryIndexPath)
+    [System.IO.File]::Delete((Join-Path $memoryDirectory 'user_and_feedback.md'))
+    foreach ($eventName in @('SessionStart', 'SubagentStart')) {
+        $startupContext = [string](Invoke-MemoryLoader -WorkingDirectory $projectRoot -EventName $eventName).hookSpecificOutput.additionalContext
+        Assert-True -Condition (([regex]::Matches($startupContext, '\[Missing index:').Count) -eq 2) -Message "$eventName reports both missing startup indexes."
+        foreach ($marker in $deferredMarkers) {
+            Assert-True -Condition (-not $startupContext.Contains($marker)) -Message "$eventName deferred '$marker' with both startup indexes absent."
+        }
+    }
     [System.IO.File]::Delete((Join-Path $memoryDirectory 'work/private-detail.md'))
     foreach ($indexName in @('MEMORY.md', 'user_and_feedback.md', 'project_open_work.md', 'project_archive.md')) {
         Copy-Item -LiteralPath (Join-Path $repositoryRoot "templates/memory/$indexName") -Destination (Join-Path $memoryDirectory $indexName) -Force
@@ -150,7 +165,7 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $reparseProject '.git') -Force | Out-Null
     $reparseMemoryRoot = Join-Path $reparseProject '.agent-memory'
     New-Item -ItemType Directory -Path $reparseMemoryRoot -Force | Out-Null
-    foreach ($indexName in @('user_and_feedback.md', 'project_open_work.md', 'project_archive.md')) {
+    foreach ($indexName in @('user_and_feedback.md', 'project_open_work.md')) {
         [System.IO.File]::WriteAllText((Join-Path $reparseMemoryRoot $indexName), 'safe-index')
     }
     [System.IO.File]::WriteAllText((Join-Path $outsideMemory 'private.txt'), 'reparse-target-must-not-load')
@@ -160,6 +175,19 @@ try {
     $reparseRejected = $reparseContext -like '*cannot be a symbolic link or reparse point*' -or $reparseContext -like '*Memory index is not a file*'
     Assert-True -Condition $reparseRejected -Message 'Loader rejected a reparse-point index.'
     Assert-True -Condition ($reparseContext -notlike '*reparse-target-must-not-load*') -Message 'Loader did not read through a reparse-point index.'
+
+    $reparseArchiveLink = Join-Path $reparseMemoryRoot 'project_archive.md'
+    New-Item -ItemType Junction -Path $reparseArchiveLink -Target $outsideMemory | Out-Null
+    Push-Location -LiteralPath $reparseProject
+    try {
+        $loader = Join-Path $codexHome 'hooks/load-project-memory.ps1'
+        $deferred = & $powershellExecutable -NoProfile -ExecutionPolicy Bypass -File $loader -Index Archive | ConvertFrom-Json
+        $context = [string]$deferred.hookSpecificOutput.additionalContext
+        Assert-True -Condition ($context -match '(not a file|symbolic link or reparse point).*project_archive\.md') -Message 'Explicit archive read rejected a junction.'
+        Assert-True -Condition ($context -notlike '*reparse-target-must-not-load*') -Message 'Deferred read did not expose the junction target.'
+    } finally {
+        Pop-Location
+    }
 
     Invoke-RepositoryScript -RelativePath 'scripts/validate.ps1' -Arguments @('-Installed', '-Platform', 'Codex', '-CodexSkillsHome', (Join-Path $temporaryRoot 'codex-skills'), '-CodexHome', $codexHome, '-ProjectPath', $projectRoot)
 
@@ -204,8 +232,10 @@ try {
 } finally {
     if ([string]::IsNullOrWhiteSpace($originalCodexHome)) { Remove-Item Env:CODEX_HOME -ErrorAction SilentlyContinue } else { $env:CODEX_HOME = $originalCodexHome }
     if ([string]::IsNullOrWhiteSpace($originalClaudeConfigDir)) { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction SilentlyContinue } else { $env:CLAUDE_CONFIG_DIR = $originalClaudeConfigDir }
-    if (-not [string]::IsNullOrWhiteSpace($reparseMemoryLink) -and (Test-Path -LiteralPath $reparseMemoryLink)) {
-        [System.IO.Directory]::Delete($reparseMemoryLink)
+    foreach ($link in @($reparseMemoryLink, $reparseArchiveLink)) {
+        if ($link -and (Test-Path -LiteralPath $link)) {
+            [System.IO.Directory]::Delete($link)
+        }
     }
     $resolvedTemporaryBase = [System.IO.Path]::GetFullPath([System.IO.Path]::GetTempPath())
     $resolvedTemporaryRoot = [System.IO.Path]::GetFullPath($temporaryRoot)

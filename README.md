@@ -1,5 +1,7 @@
 # AI Agent Memory Rules
 
+**Single-Agent by default. Multi-Agent by evidence**
+
 Shared rules, agent profiles, and PowerShell tools for **Codex and Claude Code on Windows**. Install once per user. Each project can opt into a shared task board, project-local Memory, or both.
 
 | Component | When to use it |
@@ -61,16 +63,17 @@ Uninstall only removes managed files covered by the manifest and allowlist. It s
 
 ## Choose a workflow
 
-- Keep read-only questions and small reversible changes direct. Check the affected behavior.
-- For save compatibility, networking, security, or critical UI changes, assign a stack lead and an independent tester. For large cross-system changes, have a planner identify dependencies and ownership first.
+- The session that receives the request owns it through verification. Keep questions and small, low-risk, reversible changes direct, even if the current model differs from the suggested profile. Use scripts for deterministic checks.
+- Report evidence for the affected stack. Reserve EditMode and PlayMode inventories for Unity work. Offer [cleanup](skills/agent-coordination/references/cleanup.md) only on request or for significant task-owned residue.
+- For save compatibility, networking, security, or critical UI changes, use a stack lead and independent verification. One eligible reviewer can inspect the diff and verify behavior. Plan cross-system dependencies first and add a planner for unresolved complexity.
 - For bugs, record expected and observed behavior and confirm the cause. For medium- and high-risk features, define requirements, non-goals, and a check for each acceptance criterion. See the [readiness contracts](skills/agent-coordination/references/readiness.md).
 - For a staged 3D pipeline, show each stage to the user and wait for approval before continuing.
 
-The [model policy](skills/agent-coordination/model-policy.json) routes each step by role and risk. Codex defaults include GPT-6.2 Sol/medium for ordinary implementation, GPT-6.3 Astra/high for review and high-risk work, GPT-6.3 Astra/medium for raster generation, and GPT-6.1 Terra/medium for Computer Use. Codex profile settings take precedence over spawn arguments and global defaults. Use `-Workload code`, `image`, or `computer` for explicit Codex implementation routing. Tool availability depends on the runtime.
+The [model policy](skills/agent-coordination/model-policy.json) guides new sessions and necessary delegations by role and risk. Think in four levels of work, from economical triage through standard implementation and advanced planning to critical review. The exact roles and explicit workload overrides remain available. Codex defaults include GPT-6.2 Sol/medium for ordinary implementation, GPT-6.3 Astra/high for review and high-risk work, GPT-6.3 Astra/medium for raster generation, and GPT-6.1 Terra/medium for Computer Use. Codex profile settings take precedence over spawn arguments and global defaults. Use `-Workload code`, `image`, or `computer` for explicit Codex implementation routing. Tool availability depends on the runtime.
 
 ## How Claude and Codex work together
 
-The default coordinator is one Claude session per project. It talks to the user, maintains the plan and Memory, dispatches work, and checks the results. The two runtimes exchange task records and artifact paths through `.agent-coordination/` in the primary Git checkout. Linked worktrees share that board. Each session can resume from the recorded evidence without access to the other session's chat.
+Either runtime can finish work alone. Use the shared board for a requested handoff, a necessary cross-runtime capability or independent cross-runtime review. The receiving session coordinates unless the user or project assigns another owner. The two runtimes exchange task records and artifact paths through `.agent-coordination/` in the primary Git checkout. Linked worktrees share that board. Each session can resume from the recorded evidence without access to the other session's chat.
 
 ```mermaid
 flowchart TD
@@ -80,10 +83,11 @@ flowchart TD
     D --> E{Implementation owner}
     E -->|Codex| F[Codex edits owned files]
     E -->|Claude| G[Claude edits owned files]
-    F --> H[Claude reviews source and evidence]
-    G --> I[Codex reviews source and evidence]
-    H --> J{Review passed?}
-    I --> J
+    F --> H{Independent review needed?}
+    G --> H
+    H -->|Yes| I[Eligible reviewer inspects source and evidence]
+    H -->|No| L
+    I --> J{Review passed?}
     J -->|No| K[Inspect evidence and revise]
     K --> E
     J -->|Yes| L[Coordinator runs planned QA]
@@ -99,7 +103,7 @@ The diagram shows a two-runtime task with independent review. Each transition re
 | 1. Scope and plan | Claude normally handles planning, design, and UX analysis. | Initialize the board once with `init`. Record the goal, acceptance criteria, risk, owner, and owned files with `new`. Attach evidence, readiness details where required, and checks with `plan`. |
 | 2. Implement | Codex normally handles code, images, Computer Use, and managed gameplay. Claude can own implementation instead. | The owner may read necessary worktree evidence and edit only assigned files. Parallel writers use separate worktrees with disjoint ownership. The worker reports changes, evidence, and limitations. |
 | 3. Transfer if blocked | The current owner records `handoff`. The recipient reads the task and runs `claim`. | Include artifact paths, rejected hypotheses, completed checks, and the next question. Changing owners invalidates prior review and QA. A new task already has an owner. |
-| 4. Review | The other runtime inspects the actual diff and evidence in read-only mode. | Review leaves ownership in place. A failed verdict blocks QA and completion. Resolve findings and review the revised source. If both runtimes edited the work, use an eligible independent reviewer. |
+| 4. Review | For non-analysis work above low risk an independent reviewer inspects the actual diff and evidence. CLI review defaults to the other runtime. | Review leaves ownership in place. A failed verdict blocks QA and completion. Resolve findings and review the revised source. If both runtimes edited the work, use an eligible independent reviewer. |
 | 5. Verify and close | The coordinator runs `qa` and then `complete` against the verified snapshot. | Check the source, plan, and declared environment for changes. Refresh stale evidence. After two consecutive gated validation failures, investigate and replan before patching. Record durable findings in project Memory when appropriate. |
 
 **Example.** For a save-loading bug, Claude records a failing old-save fixture, the expected result, and the checks. Codex edits the loader. Claude examines the diff against the fixture. The coordinator runs the required compatibility checks before closing. In the reverse direction, a Claude-owned change receives a Codex review. Only a permission block limited to planned checks can use the `pending-qa` path. Missing inputs or tools still require resolution.
@@ -179,7 +183,7 @@ The [Archify handoff-to-QA example](.archify/workflow-handoff-qa-pilot/candidate
 
 ## Project Memory
 
-Memory is optional and lives only in `<project-root>/.agent-memory/`. Agents read `MEMORY.md`, `user_and_feedback.md`, `project_open_work.md`, and `project_archive.md` in order, then open relevant files under `work/`, `archive/`, or `analysis/`. Only the coordinator writes Memory. Subagents have read-only access.
+Memory is optional and lives only in `<project-root>/.agent-memory/`. At startup both Codex hooks and the Claude instructions select only `MEMORY.md` and `user_and_feedback.md`. Check `project_open_work.md` for development or status and search `project_archive.md` before investigating bugs or changing existing systems. Open only relevant details. See the [Memory procedure](skills/agent-coordination/references/memory.md). From the project directory Codex can request one screened index with `<CodexHome>/hooks/load-project-memory.ps1 -Index OpenWork` or `-Index Archive`. Both return the same bounded hook JSON as startup. Only the coordinator writes Memory. Subagents have read-only access.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\initialize-memory.ps1 -ProjectPath "<path-to-project>"

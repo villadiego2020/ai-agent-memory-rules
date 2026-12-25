@@ -20,7 +20,7 @@ The 13 shared roles are provided as Claude Code Markdown here and Codex TOML in 
 | 3d-rigger | Skeleton, controls and skinning stage |
 | 3d-animator | Animation and export stage |
 
-Localized reversible low-risk work may be done directly. Use one lead and independent testing for meaningful risk; planning and advisors are conditional. Every delegation carries scoped ownership, facts, acceptance criteria and focused checks. All agents preserve unrelated changes and treat project-local Memory as read-only. Advisors may not use shell access to bypass their read-only role.
+Keep localized reversible low-risk work direct, regardless of the default model tier. The receiving session owns the work. Choose a profile only when delegation adds value. Use one lead and independent testing for meaningful risk. One independent reviewer can also verify behavior. Planning specialists and advisors are conditional. Every delegation carries scoped ownership, facts, acceptance criteria and focused checks. All agents preserve unrelated changes and treat project-local Memory as read-only. Advisors may not use shell access to bypass their read-only role.
 
 The on-demand [game-workflow skill](../skills/game-workflow/SKILL.md) covers Unity runtime, architecture, UX/UI, networking and testing. For a gameplay or playtest request in Codex, follow the [owned Managed Player workflow](../codex/AGENTS.md#unity-gameplay-orchestration). For automated Unity tests, use the [focused EditMode and PlayMode handoff](../skills/game-workflow/references/testing.md) and the authorized Unity Test Runner target.
 

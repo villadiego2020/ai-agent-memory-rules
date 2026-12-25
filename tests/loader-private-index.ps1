@@ -25,6 +25,37 @@ try {
             throw 'Safe index or withholding notice was missing.'
         }
     }
+
+    [IO.File]::WriteAllText((Join-Path $dir 'project_open_work.md'), 'open-work-only-marker')
+    [IO.File]::WriteAllText((Join-Path $dir 'project_archive.md'), "restricted-archive-marker $fake")
+    $workingDirectory = Join-Path $root 'nested'
+    New-Item -ItemType Directory -Path $workingDirectory | Out-Null
+    Push-Location -LiteralPath $workingDirectory
+    try {
+        $malformedHookInput = '{"cwd":'
+        $openWorkResult = $malformedHookInput | & $exe -NoProfile -ExecutionPolicy Bypass -File $hook -Index OpenWork | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0 -or -not $openWorkResult.continue -or $openWorkResult.hookSpecificOutput.hookEventName -ne 'SessionStart') {
+            throw 'Explicit open work read returned an unexpected hook result.'
+        }
+        $openWorkContext = [string]$openWorkResult.hookSpecificOutput.additionalContext
+        if ($openWorkContext -notmatch '## project_open_work\.md\s+open-work-only-marker' -or
+            $openWorkContext -match '## (project_archive|MEMORY|user_and_feedback)\.md') {
+            throw 'Open work read did not select only the requested index from the current Git project.'
+        }
+
+        $archiveResult = $malformedHookInput | & $exe -NoProfile -ExecutionPolicy Bypass -File $hook -Index Archive | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0 -or -not $archiveResult.continue -or $archiveResult.hookSpecificOutput.hookEventName -ne 'SessionStart') {
+            throw 'Explicit archive read returned an unexpected hook result.'
+        }
+        $archiveContext = [string]$archiveResult.hookSpecificOutput.additionalContext
+        if ($archiveContext -notmatch '## project_archive\.md\s+\[Memory index withheld' -or
+            $archiveContext -match '## (project_open_work|MEMORY|user_and_feedback)\.md' -or
+            $archiveContext.Contains($fake) -or $archiveContext.Contains('restricted-archive-marker')) {
+            throw 'Archive read did not isolate and withhold the restricted index.'
+        }
+    } finally {
+        Pop-Location
+    }
 } finally {
     if (Test-Path -LiteralPath $root) { [IO.Directory]::Delete($root, $true) }
 }

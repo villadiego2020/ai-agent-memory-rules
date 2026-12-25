@@ -260,6 +260,23 @@ foreach ($path in @('agents/system-planner.md', 'codex/agents/system-planner.tom
     Test-ContractPatterns -RelativePath $path -Contracts $plannerContracts
 }
 
+# Keep both entry points aligned even when one runtime has additional local rules.
+foreach ($path in @('RULES.md', 'codex/AGENTS.md')) {
+    $rules = Get-RepositoryText -RelativePath $path
+    foreach ($guard in @('receiving session owns', 'mismatch alone never triggers delegation',
+        'independent verification', 'confirm the cause', 'two consecutive failed validation',
+        'For Unity work only', 'Skip routine cleanup prompts', 'explicit scoped approval')) {
+        if ($rules -notmatch [regex]::Escape($guard)) {
+            Add-ContractFailure -Message "$path lacks shared guidance for $guard"
+        }
+    }
+    foreach ($match in [regex]::Matches($rules, '(agent-coordination|game-workflow)/references/[a-z-]+\.md')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot "skills/$($match.Value)") -PathType Leaf)) {
+            Add-ContractFailure -Message "$path references missing procedure $($match.Value)"
+        }
+    }
+}
+
 if ($failures.Count -gt 0) {
     Write-Host 'Game-agent contract tests failed:' -ForegroundColor Red
     foreach ($failure in $failures) {

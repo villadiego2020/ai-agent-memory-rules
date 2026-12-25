@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
     [ValidateRange(4096, 1048576)]
-    [int]$MaximumContextBytes = 20000
+    [int]$MaximumContextBytes = 20000,
+
+    [ValidateSet('OpenWork', 'Archive')]
+    [string]$Index
 )
 
 $ErrorActionPreference = 'Stop'
@@ -184,16 +187,21 @@ function Get-HookEventName {
 }
 
 try {
-    $hookInput = Get-HookInput
-    $workingDirectory = if ([string]::IsNullOrWhiteSpace([string]$hookInput.cwd)) {
-        (Get-Location).Path
+    if ($Index) {
+        $workingDirectory = (Get-Location).Path
+        $hookEventName = 'SessionStart'
     } else {
-        [string]$hookInput.cwd
+        $hookInput = Get-HookInput
+        $workingDirectory = if ([string]::IsNullOrWhiteSpace([string]$hookInput.cwd)) {
+            (Get-Location).Path
+        } else {
+            [string]$hookInput.cwd
+        }
+        $hookEventName = Get-HookEventName -HookInput $hookInput
     }
 
     $projectRoot = Get-ProjectRoot -WorkingDirectory $workingDirectory
     $memoryDirectory = Join-Path $projectRoot '.agent-memory'
-    $hookEventName = Get-HookEventName -HookInput $hookInput
 
     if (-not (Test-Path -LiteralPath $memoryDirectory -PathType Container)) {
         $guidance = @"
@@ -213,12 +221,11 @@ Continue without project Memory and do not load Memory from another project.
         exit 0
     }
 
-    $indexNames = @(
-        'MEMORY.md',
-        'user_and_feedback.md',
-        'project_open_work.md',
-        'project_archive.md'
-    )
+    $indexNames = switch ($Index) {
+        'OpenWork' { 'project_open_work.md' }
+        'Archive' { 'project_archive.md' }
+        default { 'MEMORY.md', 'user_and_feedback.md' }
+    }
     $memoryItem = Get-Item -LiteralPath $memoryDirectory -Force
     if (($memoryItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
         throw "Project Memory directory cannot be a symbolic link or reparse point: $memoryDirectory"

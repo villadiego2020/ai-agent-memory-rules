@@ -9,9 +9,9 @@ For each check record requirement/risk, why it matters, setup/action, expected o
 
 Mark unexecuted checks NOT RUN; after execution use PASS, FAIL or BLOCKED with actual assertions/logs/screenshots/video/profiler evidence. Separate a product failure from missing environment/tooling. Include version/build/topology/seed when needed for reproduction.
 
-## Test handoff for every delivered work item
+## Test handoff for Unity work
 
-The orchestrator always lists both EditMode and PlayMode tests after each task or independently delivered work item, including small edits. Inventory tests relevant to changed behavior and adjacent risks, not the whole repository unless explicitly requested. Inspect the relevant test files/assemblies before naming runnable tests; use exact names and paths or suite/filter names. For each entry explain its purpose, expected observable and current status/evidence. Clearly label proposed missing coverage as not yet implemented. If a mode has no applicable tests, state why; non-Unity work still reports both modes as not applicable.
+For Unity work only, the orchestrator lists both EditMode and PlayMode tests for each delivered change, including small edits. Inventory tests relevant to changed behavior and adjacent risks, not the whole repository unless explicitly requested. Inspect the relevant test files/assemblies before naming runnable tests; use exact names and paths or suite/filter names. For each entry explain its purpose, expected observable and current status/evidence. Clearly label proposed missing coverage as not yet implemented. If a mode has no applicable tests, state why. For other stacks report only relevant checks.
 
 Before executing pending Unity tests, the orchestrator presents this inventory and asks in the user's language whether AI should run them or the user will run them in Unity Test Runner. Wait for the choice unless that scope was already authorized. Previously run tests retain their actual results; do not automatically rerun them or ask for the same authorization again. When there are no runnable tests, explain the gap without offering an unavailable run. Subagents supply the inventory/results to the orchestrator and follow its authorized scope; they do not ask separately or start Unity tests before the choice.
 
