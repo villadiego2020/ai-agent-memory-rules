@@ -4,7 +4,7 @@
 
 - Maintain both Codex and Claude global agent configurations for personal, cross-project use on this machine.
 - Do not copy configuration into or push changes to other project repositories without an explicit request.
-- Prefer direct execution for small, low-risk work; delegate and test in proportion to actual risk.
+- Single-Agent by default. Multi-Agent by evidence. The receiving session owns delivery. A model mismatch alone does not justify delegation. Preserve independent verification for meaningful risk.
 - Keep shared game-development guidance on demand; improve UX fidelity, proportionate architecture, networking analysis, and understandable test evidence.
 - Generalize lessons from external repositories without importing private project code, history, or Memory.
 - Use `skills/agent-coordination/model-policy.json` for current model tiers. Match Codex profiles to the policy and classify mixed work by its active step while preserving stricter risk/review tiers.

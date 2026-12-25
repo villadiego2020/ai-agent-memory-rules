@@ -5,7 +5,7 @@
 
 # IMPROVE / OPTIMIZE
 
-(None)
+- PROJ-014: Simplified Codex and Claude defaults, deferred Memory indexes and verified both Copy installations. [detail](archive/PROJ-014.md)
 
 # REFACTOR
 
