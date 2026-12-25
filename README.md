@@ -142,6 +142,23 @@ pwsh -NoProfile -File "$ToolRoot/scripts/coordination.ps1" insights -ProjectPath
 
 Read [dispatch metrics](skills/agent-coordination/references/commands.md#context-budgets-and-measured-outcomes) alongside the underlying receipts. Compare similar tasks and include failed attempts. Missing provider usage or cost stays unknown. Suggestions require human review and never change policy automatically.
 
+### On-demand session metrics
+
+Run from the project root after a Copy install. Either installed copy reads both runtimes. No board setup, model calls, scheduled tasks, hooks or prompt changes are required. Use PowerShell 5.1 or 7 with Python 3.10+ (standard library only). The launcher checks the bundled Codex interpreter, then `python` on PATH. Use `-PythonPath` to override it.
+
+```powershell
+$metrics = "$HOME/.agents/skills/agent-coordination/scripts/session-metrics.ps1"
+# Claude-only installation: use "$HOME/.claude/skills/agent-coordination/scripts/session-metrics.ps1"
+& $metrics
+& $metrics -Runtime Claude -NoSave -Json
+```
+
+- Select a project with `-ProjectPath` (default current directory). Choose `-Runtime Codex`, `Claude` or `Both` (default). The reader scans local Codex rollout headers and the matching Claude project directory under the configured homes. It reads matching JSONL records locally and retains only usage metadata. It does not read project Memory.
+- The table shows median token counts per observed session tree. One tree can span multiple tasks. A single observed thread does not prove no delegation occurred. Parent and child counts include only available local logs. Missing, archived or externally launched sessions may be invisible. Do not combine provider totals or add cache columns to input.
+- Codex uses the last cumulative count per thread, checking increments against individual calls. Explicit spawned threads count separately; auxiliary threads such as approval checks are excluded. Claude deduplicates repeated assistant records by request ID across the session and its child files. Conflicts, missing evidence, unsupported formats, cross-project trees and oversized records (32 MiB per line) can leave trees ungraded. Check coverage notes and rerun after active writes stop.
+- `-Json` includes per-tree counts, model where unambiguous, first observed usage day and elapsed span between usage records (including idle time). Separate board outcomes are recorded evidence only. No task linkage is inferred. Use board insights above for measured retries and rework. These observations alone cannot establish cost savings or a quality improvement.
+- The default disposable JSONL cache uses `D:\AI-Workspace\Metrics` when that workspace exists, otherwise local application data under `ai-agent-memory-rules/metrics`. Use `-DataDirectory` outside the project or `-NoSave` for fresh in-memory results. A file per runtime and hashed project holds the latest snapshot, without chat text, raw IDs or project paths. Unchanged trees reuse file sizes and modification times. Changed trees are reread to handle rewrites safely. Keep the cache private and use one writer per project.
+
 ### When a nested Codex CLI cannot start its shell
 
 If Codex Desktop reports `app runtime provisioning service is unavailable`, inspect the task and worktree for partial changes before retrying. A matching failed command event invalidates the run even if the CLI exits with code 0.
