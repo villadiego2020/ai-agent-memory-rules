@@ -13,6 +13,7 @@
 
 # FEATURE
 
+- PROJ-015: Phase 1 added local, on-demand Codex and Claude session metrics. Verified live counters, cache reuse and both Copy installs. [detail](archive/PROJ-015.md)
 - PROJ-006: Shared Claude/Codex workflow completed with opt-in Windows Terminal dispatch, real two-way CLI review, scoped QA and isolated Link verification on both PowerShell hosts. [detail](archive/PROJ-006.md)
 
 - PROJ-012: Added offline evaluator canaries, strict JSON/usage provenance and immutable reports; independent 55-case checks and sixteen-script full regressions passed on PowerShell 5.1/7 without changing live rules or routing. [detail](archive/PROJ-012.md)
